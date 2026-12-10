@@ -149,6 +149,14 @@
       border-radius: 10px;
       padding: 12px;
     }
+    .role-banner {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-top: 10px;
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
@@ -224,7 +232,7 @@
       </div>
     </div>
 
-    <!-- מסך צוות -->
+    <!-- מסך צוות מותאם תפקיד -->
     <div id="staffScreen" class="hidden">
       <div class="card">
         <div class="row" style="justify-content:space-between;">
@@ -240,14 +248,15 @@
           </div>
           <button id="btnLogout" class="secondary">התנתק</button>
         </div>
+        <div id="roleFocusBanner" class="role-banner"></div>
         <audio id="selfMonitorAudio" autoplay playsinline style="display:none;"></audio>
         <div id="micStatusText" class="muted" style="margin-top:6px;">מיקרופון כבוי</div>
         <div id="quotaSummary" class="muted"></div>
       </div>
 
-      <!-- אזור תיקיות והשמעת שירים מהדרייב - פתוח ונגיש לצוות -->
-      <div class="card">
-        <h2>תיקיות והשמעת שירים מה-Google Drive</h2>
+      <!-- אזור תיקיות, מיקסר ונגן שמע -->
+      <div id="studioMediaSection" class="card">
+        <h2>תיקיות, מיקסר והשמעת שירים</h2>
         <div class="row" style="margin-bottom:10px;">
           <button id="btnGoPublicRoot" class="secondary">תיקייה ציבורית</button>
           <button id="btnGoPersonalRoot" class="secondary">התיקייה האישית שלי</button>
@@ -260,15 +269,10 @@
         </div>
         <div id="currentFolderPath" class="muted" style="margin-bottom:8px;">תיקייה נוכחית: -</div>
 
-        <!-- נגן להשמעת שירים ומעברונים מתוך התיקיות -->
         <div class="line-box" style="margin-bottom:12px;">
           <div id="nowPlayingLabel" class="muted" style="margin-bottom:6px;">בחר שיר או מעברון מתוך התיקייה להשמעה</div>
-          <audio id="driveAudioPlayer" controls crossorigin="anonymous" style="width:100%;"></audio>
-          <iframe
-            id="driveEmbedFrame"
-            style="width:100%; height:90px; border:none; border-radius:8px; display:none; margin-top:8px;"
-            allow="autoplay"
-          ></iframe>
+          <audio id="driveAudioPlayer" controls style="width:100%;"></audio>
+          <div id="drivePlayerHint" class="muted" style="margin-top:6px;"></div>
         </div>
 
         <div id="driveBrowserList" class="muted">לחץ על "רענן תיקיות" לטעינת תיקיות ושירים מהדרייב.</div>
@@ -278,7 +282,6 @@
           <div id="driveStructureTree" class="muted">אין מבנה תיקיות להצגה עדיין</div>
         </div>
 
-        <!-- שולחן עבודה פנימי לכל מסך + מיקסר מוזיקה בסגנון Mixxx -->
         <div class="desktop-shell">
           <h3>שולחן עבודה מקומי למסך (תיקייה אישית, תיקייה ציבורית, העלאות ומיקסר)</h3>
           <div class="desktop-icons">
@@ -321,7 +324,6 @@
 
           <div id="desktopItemsContainer" class="line-box" style="margin-bottom:12px;"></div>
 
-          <!-- מיקסר דו-ערוצי -->
           <div class="line-box">
             <h3>מיקסר מוזיקה (Deck A / Deck B) מתוך תיקיות המסך</h3>
             <div class="grid-2" style="margin-bottom:10px;">
@@ -413,9 +415,9 @@
       </div>
 
       <!-- קווי שיחה 1-4 ותור מאזינים -->
-      <div class="card">
-        <h2>קווי שיחה 1–4 ותור מאזינים</h2>
-        <div class="line-box" style="margin-bottom:12px;">
+      <div id="callLinesSection" class="card">
+        <h2 id="callLinesTitle">קווי שיחה 1–4 ותור מאזינים</h2>
+        <div id="waitingQueueBox" class="line-box" style="margin-bottom:12px;">
           <h3>מאזינים ממתינים לעלייה לשידור</h3>
           <div id="waitingCallersList" class="muted">אין מאזינים בתור כרגע</div>
         </div>
@@ -433,7 +435,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div id="screensSection" class="card">
           <h2>מצב מחוברים ושליטה מרחוק</h2>
           <label style="margin:0 0 8px 0; font-size:13px;">
             <input id="chkAllowProducerControl" type="checkbox" style="width:auto; margin:0 0 0 6px;" />
@@ -447,7 +449,7 @@
 
   <script>
     const SERVER_URL = "https://radio-2-sa9j.onrender.com";
-    const socket = io(SERVER_URL, { transports: ["websocket", "polling"] });
+    const socket = io(SERVER_URL, { transports: ["polling", "websocket"] });
 
     let currentUser = null;
     let myMode = "NOT_BROADCASTING";
@@ -469,8 +471,6 @@
     const deckBAudio = new Audio();
     deckAAudio.preload = "auto";
     deckBAudio.preload = "auto";
-    deckAAudio.crossOrigin = "anonymous";
-    deckBAudio.crossOrigin = "anonymous";
 
     let localMicStream = null;
     let micEnabled = true;
@@ -494,6 +494,24 @@
       broadcaster: "שדרן"
     };
 
+    const ROLE_DESCRIPTIONS = {
+      main_admin: "מבט מנהל ראשי: ניהול שידור, מיקסר ותיקיות, סינון קווים 1–4, מכסות זמניות וניהול משתמשים.",
+      admin: "מבט מנהל: ניהול שידור, מיקסר ותיקיות, ניטור קווי שיחה וצ'אט.",
+      producer: "מבט מפיק: סינון מאזינים בתור, הפעלת קווי שיחה 1–4, העברת מאזינים לשדרן ותיאום בצ'אט.",
+      broadcaster: "מבט שדרן: שידור, מיקסר מוזיקה ותיקיות, צ'אט, וקווים שכבר הועברו אליך לשידור."
+    };
+
+    function isSameOriginUrl(urlStr) {
+      if (!urlStr) return false;
+      if (urlStr.startsWith("blob:") || urlStr.startsWith("data:")) return true;
+      try {
+        const parsed = new URL(urlStr, window.location.href);
+        return parsed.origin === window.location.origin;
+      } catch (_) {
+        return false;
+      }
+    }
+
     async function postWithFallback(primaryPath, fallbackPath, payload) {
       let res = await fetch(`${SERVER_URL}${primaryPath}`, {
         method: "POST",
@@ -516,15 +534,11 @@
       if (!AudioCtx) return;
       mixAudioCtx = new AudioCtx();
       mixDestNode = mixAudioCtx.createMediaStreamDestination();
-
-      const driveEl = document.getElementById("driveAudioPlayer");
-      connectAudioElementToMix(driveEl);
-      connectAudioElementToMix(deckAAudio);
-      connectAudioElementToMix(deckBAudio);
     }
 
     function connectAudioElementToMix(mediaEl) {
       if (!mediaEl || !mixAudioCtx || !mixDestNode || wiredMediaElements.has(mediaEl)) return;
+      if (!isSameOriginUrl(mediaEl.currentSrc || mediaEl.src || "")) return;
       try {
         const src = mixAudioCtx.createMediaElementSource(mediaEl);
         src.connect(mixDestNode);
@@ -788,10 +802,12 @@
       }
       if (deck === "A") {
         deckAAudio.src = url;
+        connectAudioElementToMix(deckAAudio);
         deckAAudio.play().catch(() => {});
         document.getElementById("deckATitle").textContent = item.name;
       } else {
         deckBAudio.src = url;
+        connectAudioElementToMix(deckBAudio);
         deckBAudio.play().catch(() => {});
         document.getElementById("deckBTitle").textContent = item.name;
       }
@@ -822,6 +838,7 @@
     document.getElementById("btnDeckAPlay").addEventListener("click", () => {
       ensureBroadcastMixerGraph();
       if (!deckAAudio.src) return;
+      connectAudioElementToMix(deckAAudio);
       if (deckAAudio.paused) deckAAudio.play().catch(() => {});
       else deckAAudio.pause();
     });
@@ -832,6 +849,7 @@
     document.getElementById("btnDeckBPlay").addEventListener("click", () => {
       ensureBroadcastMixerGraph();
       if (!deckBAudio.src) return;
+      connectAudioElementToMix(deckBAudio);
       if (deckBAudio.paused) deckBAudio.play().catch(() => {});
       else deckBAudio.pause();
     });
@@ -913,6 +931,11 @@
       const errEl = document.getElementById("loginError");
       errEl.textContent = "";
 
+      if (!username || !password) {
+        errEl.textContent = "יש להזין שם משתמש וסיסמה";
+        return;
+      }
+
       try {
         const res = await fetch(`${SERVER_URL}/api/login`, {
           method: "POST",
@@ -933,9 +956,34 @@
         loadDriveTree();
         if (currentUser.role === "main_admin") loadUsersTable();
       } catch (_) {
-        errEl.textContent = "שגיאת חיבור לשרת. אם השרת ב-Render נרדם, המתן כדקה ונסה שוב.";
+        errEl.textContent = "שגיאת חיבור לשרת.";
       }
     });
+
+    function applyRoleLayout(role) {
+      const isMainAdmin = role === "main_admin";
+      const isProducer = role === "producer";
+      const isBroadcaster = role === "broadcaster";
+      const canStop = ["main_admin", "admin", "producer"].includes(role);
+
+      document.getElementById("roleFocusBanner").textContent =
+        ROLE_DESCRIPTIONS[role] || "מבט צוות מותאם לתפקיד.";
+
+      document.getElementById("btnStopBroadcast").classList.toggle("hidden", !canStop);
+      document.getElementById("btnResumeBroadcast").classList.toggle("hidden", !canStop);
+      document.getElementById("mainAdminPanel").classList.toggle("hidden", !isMainAdmin);
+      document.getElementById("delegatedCreatePanel").classList.toggle(
+        "hidden",
+        isMainAdmin || !currentUser.canCreateUsers
+      );
+
+      document.getElementById("studioMediaSection").classList.toggle("hidden", isProducer);
+      document.getElementById("waitingQueueBox").classList.toggle("hidden", isBroadcaster);
+      document.getElementById("callLinesTitle").textContent = isBroadcaster
+        ? "קווי שיחה שהועברו לשידור"
+        : "קווי שיחה 1–4 ותור מאזינים";
+      document.getElementById("screensSection").classList.toggle("hidden", isBroadcaster);
+    }
 
     function showStaffScreen() {
       document.getElementById("loginScreen").classList.add("hidden");
@@ -947,15 +995,7 @@
 
       document.getElementById("myRoleBadge").textContent = `תפקיד: ${ROLE_LABELS[currentUser.role] || currentUser.role}`;
       renderModeBadge();
-
-      const canStop = ["main_admin", "admin", "producer"].includes(currentUser.role);
-      document.getElementById("btnStopBroadcast").classList.toggle("hidden", !canStop);
-      document.getElementById("btnResumeBroadcast").classList.toggle("hidden", !canStop);
-      document.getElementById("mainAdminPanel").classList.toggle("hidden", currentUser.role !== "main_admin");
-      document.getElementById("delegatedCreatePanel").classList.toggle(
-        "hidden",
-        currentUser.role === "main_admin" || !currentUser.canCreateUsers
-      );
+      applyRoleLayout(currentUser.role);
     }
 
     function renderModeBadge() {
@@ -1057,7 +1097,7 @@
         localMicStream.getAudioTracks().forEach((t) => { t.enabled = canSendMic; });
       }
       if (micGainNode && mixAudioCtx) {
-        micGainNode.gain.setValueTime(canSendMic ? 1 : 0, mixAudioCtx.currentTime);
+        micGainNode.gain.setValueAtTime(canSendMic ? 1 : 0, mixAudioCtx.currentTime);
       }
       const player = document.getElementById("driveAudioPlayer");
       if (player) {
@@ -1430,30 +1470,31 @@
     function playAudioItem(streamUrl, fileId, fileName) {
       ensureBroadcastMixerGraph();
       const player = document.getElementById("driveAudioPlayer");
-      const frame = document.getElementById("driveEmbedFrame");
+      const hintEl = document.getElementById("drivePlayerHint");
       document.getElementById("nowPlayingLabel").textContent = `מנגן כעת: ${fileName}`;
 
-      if (frame) {
-        frame.style.display = "none";
-        frame.src = "";
+      const targetUrl =
+        streamUrl || (fileId ? `https://docs.google.com/uc?export=open&id=${encodeURIComponent(fileId)}` : "");
+
+      if (!targetUrl) {
+        if (hintEl) hintEl.textContent = "אין קישור שמע זמין לקובץ זה.";
+        return;
       }
 
-      if (streamUrl) {
-        player.style.display = "block";
-        player.src = streamUrl;
-        player.muted = Boolean(latestState && latestState.isBroadcastStopped);
-        player.play().catch(() => {
-          if (fileId && frame) {
-            player.style.display = "none";
-            frame.src = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
-            frame.style.display = "block";
-          }
-        });
-      } else if (fileId && frame) {
-        player.style.display = "none";
-        frame.src = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
-        frame.style.display = "block";
+      player.style.display = "block";
+      player.src = targetUrl;
+      player.muted = Boolean(latestState && latestState.isBroadcastStopped);
+      if (isSameOriginUrl(targetUrl)) {
+        connectAudioElementToMix(player);
       }
+      if (hintEl) {
+        hintEl.textContent = "ניגון ישיר מ-Google Drive ללא בקשת CORS; לצירוף מוזיקה ישירה למיקסר/שידור העלה קובץ דרך שולחן העבודה.";
+      }
+      player.play().catch(() => {
+        if (hintEl) {
+          hintEl.textContent = "לא ניתן לנגן קובץ זה ישירות בדפדפן – בדוק הרשאות שיתוף ב-Drive או העלה קובץ מהמחשב.";
+        }
+      });
       syncOutgoingStreamToAllPeers();
     }
 
@@ -1579,6 +1620,7 @@
 
     function renderWaitingCallers(waiting) {
       const box = document.getElementById("waitingCallersList");
+      if (!box) return;
       if (!waiting.length) {
         box.textContent = "אין מאזינים בתור כרגע";
         return;
@@ -1603,31 +1645,62 @@
 
     function renderLines(lines) {
       const grid = document.getElementById("linesGrid");
+      if (!grid) return;
       grid.innerHTML = "";
-      const canHearScreening = currentUser && currentUser.role === "main_admin";
-      for (const id of [1, 2, 3, 4]) {
-        const l = lines[id] || { id, status: "free" };
+
+      const role = currentUser ? currentUser.role : "";
+      const isBroadcaster = role === "broadcaster";
+      const isProducer = role === "producer" || role === "admin" || role === "main_admin";
+      const canHearScreening = role === "main_admin";
+
+      const visibleLines = isBroadcaster
+        ? [1, 2, 3, 4]
+            .map((id) => lines[id])
+            .filter((l) => l && l.status === "with_broadcaster")
+        : [1, 2, 3, 4].map((id) => lines[id] || { id, status: "free" });
+
+      if (!visibleLines.length) {
+        grid.innerHTML = `<div class="muted">${isBroadcaster ? "אין כרגע מאזינים שהועברו אליך לשידור." : "אין קווים פעילים"}</div>`;
+        return;
+      }
+
+      for (const l of visibleLines) {
+        const id = l.id;
         let statusText = "פנוי";
         if (l.status === "screening_producer") {
-          statusText = canHearScreening ? "שיחת סינון (מנהל ראשי מאזין / שדרן מושתק)" : "שיחת סינון (שדרן לא שומע)";
+          statusText = canHearScreening ? "שיחת סינון (מנהל ראשי מאזין / שדרן מושתק)" : "שיחת סינון עם מפיק";
         } else if (l.status === "with_broadcaster") {
-          statusText = l.mutedForBroadcaster ? "עם שדרן (מושמע מושתק)" : "עם שדרן (פעיל)";
+          statusText = l.mutedForBroadcaster ? "בשידור (מושמע מושתק)" : "בשידור (פעיל)";
         }
+
+        let buttonsHtml = `<span class="muted">קו פנוי</span>`;
+        if (l.status !== "free") {
+          if (isBroadcaster) {
+            buttonsHtml = `
+              <button class="secondary" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
+                ${l.mutedForBroadcaster ? "פתח מאזין לשידור" : "השתק מאזין לשידור"}
+              </button>
+              <button class="danger" onclick="hangupLine(${id})">נתק מאזין</button>
+            `;
+          } else if (isProducer) {
+            buttonsHtml = `
+              ${l.status === "screening_producer" ? `<button class="warn" onclick="transferLine(${id})">העבר לשדרן</button>` : `<span class="badge b-live">הועבר לשדרן</span>`}
+              <button class="secondary" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
+                ${l.mutedForBroadcaster ? "פתח מאזין לשדרן" : "השתק מאזין לשדרן"}
+              </button>
+              <button class="danger" onclick="hangupLine(${id})">נתק קו</button>
+            `;
+          }
+        }
+
         const div = document.createElement("div");
         div.className = "line-box";
         div.innerHTML = `
           <h3>קו ${id}</h3>
           <div><strong>מצב:</strong> ${escapeHtml(statusText)}</div>
           <div><strong>מאזין:</strong> ${l.callerName ? escapeHtml(l.callerName) : "-"}</div>
-          <div style="margin-top:8px;">
-            ${l.status !== "free" ? `
-              <button class="warn" onclick="transferLine(${id})">העבר לשדרן</button>
-              <button class="secondary" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
-                ${l.mutedForBroadcaster ? "פתח מאזין לשדרן" : "השתק מאזין לשדרן"}
-              </button>
-              <button class="danger" onclick="hangupLine(${id})">נתק קו</button>
-            ` : `<span class="muted">קו פנוי</span>`}
-          </div>
+          ${l.callerTopic ? `<div class="muted">נושא: ${escapeHtml(l.callerTopic)}</div>` : ""}
+          <div style="margin-top:8px;">${buttonsHtml}</div>
         `;
         grid.appendChild(div);
       }
@@ -1639,6 +1712,7 @@
 
     function renderScreens(users) {
       const box = document.getElementById("screensList");
+      if (!box) return;
       if (!users.length) {
         box.innerHTML = `<span class="muted">אין משתמשים מחוברים</span>`;
         return;
