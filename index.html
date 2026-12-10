@@ -157,6 +157,7 @@
       <strong>רדיו שמעון</strong>
       <span id="connStatus" class="badge b-off">מתחבר לשרת...</span>
       <span id="broadcastStatus" class="badge b-live">שידור פעיל</span>
+      <button id="btnReconnectServer" class="secondary small" type="button">הער / חבר מחדש לשרת</button>
     </div>
     <div class="row" id="headerUserInfo">
       <span class="muted">לא מחובר</span>
@@ -446,12 +447,25 @@
   </div>
 
   <script>
-    const SERVER_URL = "https://radio-2-sa9j.onrender.com";
-    const socket = io(SERVER_URL, { transports: ["websocket", "polling"] });
+    const RENDER_FALLBACK_URL = "https://radio-2-sa9j.onrender.com";
+    const SERVER_URL =
+      window.location.hostname && window.location.hostname !== "localhost" && window.location.protocol.startsWith("http")
+        ? window.location.origin
+        : RENDER_FALLBACK_URL;
+
+    const socket = io(SERVER_URL, {
+      transports: ["polling", "websocket"],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000
+    });
 
     let currentUser = null;
     let myMode = "NOT_BROADCASTING";
     let latestState = null;
+    let isWakingServer = false;
 
     let driveRootData = { publicFolder: null, personalFolder: null };
     let folderStack = [];
@@ -459,14 +473,12 @@
     let expandedFolderIds = new Set();
     let treeNodesById = new Map();
 
-    // שולחן עבודה מקומי ותיקיות לכל מסך
     const DESKTOP_STORAGE_KEY = "radio_shimon_desktop_v1";
     let desktopTree = loadDesktopTree();
     let desktopCurrentPath = ["personal"];
     let desktopHistory = [];
     const desktopObjectUrls = new Map();
 
-    // מיקסר דו-ערוצי
     const deckAAudio = new Audio();
     const deckBAudio = new Audio();
     deckAAudio.preload = "auto";
@@ -478,7 +490,6 @@
     let micEnabled = true;
     let selfMonitorEnabled = false;
 
-    // מיקס שידור משותף (מיקרופון + נגן דרייב + מיקסר Deck A/B)
     let mixAudioCtx = null;
     let mixDestNode = null;
     let micGainNode = null;
@@ -496,6 +507,102 @@
       producer: "מפיק",
       broadcaster: "שדרן"
     };
+
+    function setConnBadge(text, cls) {
+      const badge = document.getElementById("connStatus");
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = `badge ${cls}`;
+    }
+
+    async function wakeAndCheckServer(maxAttempts = 5) {
+      if (isWakingServer) return false;
+      isWakingServer = true;
+      if (!socket.connected) {
+        setConnBadge("מעיר / מתחבר לשרת...", "b-off");
+      }
+
+      try {
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7000);
+          try {
+            const res = await fetch(`${SERVER_URL}/api/status?_ts=${Date.now()}`, {
+              cache: "no-store",
+              signal: controller.signal
+            });
+            clearTimeout(timer);
+            if (res.ok) {
+              const data = await res.json();
+              if (typeof data.isBroadcastStopped === "boolean") {
+                renderBroadcastBanner(data.isBroadcastStopped);
+              }
+              if (!socket.connected) {
+                socket.connect();
+              } else {
+                setConnBadge("מחובר לשרת", "b-live");
+              }
+              return true;
+            }
+          } catch (_) {
+            clearTimeout(timer);
+          }
+
+          if (attempt < maxAttempts) {
+            setConnBadge(`מעיר שרת... (ניסיון ${attempt}/${maxAttempts})`, "b-off");
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+        }
+
+        if (!socket.connected) {
+          setConnBadge("מנותק מהשרת", "b-stop");
+        }
+        return false;
+      } finally {
+        isWakingServer = false;
+      }
+    }
+
+    async function clearBrowserCachesAndReconnect() {
+      try {
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((reg) => reg.update().catch(() => {})));
+        }
+      } catch (_) {}
+
+      try {
+        socket.disconnect();
+        socket.io.opts.transports = ["polling", "websocket"];
+        socket.connect();
+      } catch (_) {}
+
+      await wakeAndCheckServer(6);
+    }
+
+    document.getElementById("btnReconnectServer").addEventListener("click", () => {
+      clearBrowserCachesAndReconnect();
+    });
+
+    async function postWithFallback(primaryPath, fallbackPath, payload) {
+      let res = await fetch(`${SERVER_URL}${primaryPath}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload || {})
+      });
+      if (res.status === 404 && fallbackPath) {
+        res = await fetch(`${SERVER_URL}${fallbackPath}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload || {})
+        });
+      }
+      return res.json();
+    }
 
     function ensureBroadcastMixerGraph() {
       if (mixAudioCtx && mixDestNode) return;
@@ -831,18 +938,21 @@
     document.getElementById("mixerCrossfade").addEventListener("input", applyMixerLevels);
 
     socket.on("connect", () => {
-      const el = document.getElementById("connStatus");
-      el.textContent = "מחובר לשרת";
-      el.className = "badge b-live";
+      setConnBadge("מחובר לשרת", "b-live");
       if (currentUser) {
         socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode: myMode });
       }
     });
 
+    socket.on("connect_error", () => {
+      if (!isWakingServer) {
+        setConnBadge("מנסה להתחבר מחדש...", "b-off");
+      }
+    });
+
     socket.on("disconnect", () => {
-      const el = document.getElementById("connStatus");
-      el.textContent = "מנותק מהשרת";
-      el.className = "badge b-stop";
+      setConnBadge("מנותק מהשרת", "b-stop");
+      wakeAndCheckServer(4);
     });
 
     socket.on("staff_mode_updated", ({ mode, reason }) => {
@@ -900,7 +1010,13 @@
       const errEl = document.getElementById("loginError");
       errEl.textContent = "";
 
+      if (!username || !password) {
+        errEl.textContent = "יש להזין שם משתמש וסיסמה";
+        return;
+      }
+
       try {
+        await wakeAndCheckServer(3);
         const res = await fetch(`${SERVER_URL}/api/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -916,11 +1032,14 @@
         showStaffScreen();
         renderDesktopView();
         applyMixerLevels();
+        if (!socket.connected) {
+          socket.connect();
+        }
         socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode });
         loadDriveTree();
         if (currentUser.role === "main_admin") loadUsersTable();
       } catch (_) {
-        errEl.textContent = "שגיאת חיבור לשרת. אם השרת ב-Render נרדם, המתן כדקה ונסה שוב.";
+        errEl.textContent = "שגיאת חיבור לשרת. לחץ על 'הער / חבר מחדש לשרת' והמתן מספר שניות.";
       }
     });
 
@@ -1044,7 +1163,7 @@
         localMicStream.getAudioTracks().forEach((t) => { t.enabled = canSendMic; });
       }
       if (micGainNode && mixAudioCtx) {
-        micGainNode.gain.setValueAtTime(canSendMic ? 1 : 0, mixAudioCtx.currentTime);
+        micGainNode.gain.setValueTime(canSendMic ? 1 : 0, mixAudioCtx.currentTime);
       }
       const player = document.getElementById("driveAudioPlayer");
       if (player) {
@@ -1209,39 +1328,49 @@
       return { id, name, subfolders, files };
     }
 
+    function isAllowedFolderForUser(node) {
+      if (!node || !node.name) return false;
+      const folderName = String(node.name).trim();
+      const myFolderName = currentUser ? `שדרן_${currentUser.username}` : "";
+      if (folderName.startsWith("שדרן_") && folderName !== myFolderName) {
+        return false;
+      }
+      return true;
+    }
+
     function indexTreeNodes(node) {
-      if (!node) return;
+      if (!node || !isAllowedFolderForUser(node)) return;
       treeNodesById.set(node.id, node);
-      (node.subfolders || []).forEach(indexTreeNodes);
+      (node.subfolders || []).filter(isAllowedFolderForUser).forEach(indexTreeNodes);
     }
 
     async function loadDriveTree() {
       if (!currentUser) return;
       try {
-        const res = await fetch(`${SERVER_URL}/api/folders/tree`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: currentUser.username })
+        const data = await postWithFallback("/api/folders/tree", "/api/tree", {
+          username: currentUser.username
         });
-        const data = await res.json();
         if (!data.success) {
           document.getElementById("driveBrowserList").textContent = "לא ניתן לטעון תיקיות מהדרייב";
           return;
         }
 
-        const pub = normalizeFolderNode(data.publicFolder, "public_root", "תיקייה_ציבורית_מעברונים");
-        const pers = normalizeFolderNode(data.personalFolder, "personal_root", `שדרן_${currentUser.username}`);
+        const rawPub = normalizeFolderNode(data.publicFolder, "public_root", "תיקייה_ציבורית_מעברונים");
+        const rawPers = normalizeFolderNode(data.personalFolder, "personal_root", `שדרן_${currentUser.username}`);
+
+        const pub = rawPub && isAllowedFolderForUser(rawPub) ? rawPub : null;
+        const pers = rawPers && isAllowedFolderForUser(rawPers) ? rawPers : null;
 
         driveRootData = { publicFolder: pub, personalFolder: pers };
         treeNodesById.clear();
-        if (pub) indexTreeNodes(pub);
         if (pers) indexTreeNodes(pers);
+        if (pub) indexTreeNodes(pub);
 
-        if (pub) expandedFolderIds.add(pub.id);
         if (pers) expandedFolderIds.add(pers.id);
+        if (pub) expandedFolderIds.add(pub.id);
 
         folderStack = [];
-        activeFolderNode = pub || pers || null;
+        activeFolderNode = pers || pub || null;
         renderCurrentFolder();
         renderDriveStructureTree();
       } catch (_) {
@@ -1261,7 +1390,7 @@
 
     function enterFolderById(folderId) {
       const target = treeNodesById.get(folderId);
-      if (!target) return;
+      if (!target || !isAllowedFolderForUser(target)) return;
       expandedFolderIds.add(target.id);
       if (activeFolderNode && activeFolderNode.id !== target.id) {
         folderStack.push(activeFolderNode);
@@ -1275,21 +1404,25 @@
       const container = document.getElementById("driveStructureTree");
       if (!container) return;
 
+      const seenFolderIds = new Set();
       const parts = [];
-      if (driveRootData.publicFolder) {
-        parts.push(buildFolderStructureHtml(driveRootData.publicFolder, 0));
+
+      if (driveRootData.personalFolder && isAllowedFolderForUser(driveRootData.personalFolder) && !seenFolderIds.has(driveRootData.personalFolder.id)) {
+        parts.push(buildFolderStructureHtml(driveRootData.personalFolder, 0, seenFolderIds));
       }
-      if (driveRootData.personalFolder) {
-        parts.push(buildFolderStructureHtml(driveRootData.personalFolder, 0));
+      if (driveRootData.publicFolder && isAllowedFolderForUser(driveRootData.publicFolder) && !seenFolderIds.has(driveRootData.publicFolder.id)) {
+        parts.push(buildFolderStructureHtml(driveRootData.publicFolder, 0, seenFolderIds));
       }
 
-      container.innerHTML = parts.length ? parts.join("") : "אין מבנה תיקיות להצגה עדיין";
+      container.innerHTML = parts.length ? parts.join("") : "אין תיקיות להצגה למשתמש זה";
     }
 
-    function buildFolderStructureHtml(node, depth) {
-      if (!node) return "";
+    function buildFolderStructureHtml(node, depth, seenFolderIds) {
+      if (!node || !node.id || !isAllowedFolderForUser(node) || seenFolderIds.has(node.id)) return "";
+      seenFolderIds.add(node.id);
+
       const indentPx = depth * 18;
-      const subs = Array.isArray(node.subfolders) ? node.subfolders : [];
+      const subs = (Array.isArray(node.subfolders) ? node.subfolders : []).filter(isAllowedFolderForUser);
       const files = Array.isArray(node.files) ? node.files : [];
       const isExpanded = expandedFolderIds.has(node.id);
       const isSelected = activeFolderNode && activeFolderNode.id === node.id;
@@ -1297,7 +1430,7 @@
       const innerHtml = isExpanded
         ? `
           <div style="margin-right:14px; border-right:1px dashed var(--border); padding-right:8px;">
-            ${subs.map((sub) => buildFolderStructureHtml(sub, depth + 1)).join("")}
+            ${subs.map((sub) => buildFolderStructureHtml(sub, depth + 1, seenFolderIds)).join("")}
             ${files
               .map(
                 (f) => `
@@ -1333,7 +1466,7 @@
     }
 
     function openFolder(node) {
-      if (!node) return;
+      if (!node || !isAllowedFolderForUser(node)) return;
       expandedFolderIds.add(node.id);
       if (activeFolderNode && activeFolderNode.id !== node.id) folderStack.push(activeFolderNode);
       activeFolderNode = node;
@@ -1352,7 +1485,7 @@
     function renderCurrentFolder() {
       const pathEl = document.getElementById("currentFolderPath");
       const listEl = document.getElementById("driveBrowserList");
-      if (!activeFolderNode) {
+      if (!activeFolderNode || !isAllowedFolderForUser(activeFolderNode)) {
         pathEl.textContent = "תיקייה נוכחית: אין תיקייה";
         listEl.textContent = "לא נמצאו תיקיות";
         return;
@@ -1361,12 +1494,18 @@
       pathEl.textContent = `תיקייה נוכחית: ${activeFolderNode.name}`;
       let html = "";
 
-      const subs = activeFolderNode.subfolders || [];
+      const seenSubIds = new Set();
+      const subs = (activeFolderNode.subfolders || []).filter((s) => {
+        if (!s || !s.id || !isAllowedFolderForUser(s) || seenSubIds.has(s.id)) return false;
+        seenSubIds.add(s.id);
+        return true;
+      });
+
       for (let i = 0; i < subs.length; i++) {
         html += `
           <div class="item-row">
             <strong>📁 ${escapeHtml(subs[i].name)}</strong>
-            <button onclick="openSubFolderByIndex(${i})">פתח תיקייה</button>
+            <button onclick="openSubFolderById('${escapeAttr(subs[i].id)}')">פתח תיקייה</button>
           </div>
         `;
       }
@@ -1388,10 +1527,10 @@
       listEl.innerHTML = html;
     }
 
-    function openSubFolderByIndex(idx) {
-      if (activeFolderNode && activeFolderNode.subfolders && activeFolderNode.subfolders[idx]) {
-        openFolder(activeFolderNode.subfolders[idx]);
-      }
+    function openSubFolderById(folderId) {
+      if (!activeFolderNode || !activeFolderNode.subfolders) return;
+      const found = activeFolderNode.subfolders.find((s) => s.id === folderId && isAllowedFolderForUser(s));
+      if (found) openFolder(found);
     }
 
     function playAudioItem(streamUrl, fileId, fileName) {
@@ -1445,12 +1584,11 @@
       const folderName = document.getElementById("newSubFolderName").value.trim();
       const parentId = (activeFolderNode && activeFolderNode.id) || (driveRootData.personalFolder && driveRootData.personalFolder.id);
       if (!folderName || !parentId) return;
-      const res = await fetch(`${SERVER_URL}/api/folders/subfolder`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ parentFolderId: parentId, folderName })
+      const data = await postWithFallback("/api/folders/subfolder", "/api/subfolder", {
+        parentFolderId: parentId,
+        folderName,
+        username: currentUser ? currentUser.username : ""
       });
-      const data = await res.json();
       if (data.success) {
         document.getElementById("newSubFolderName").value = "";
         loadDriveTree();
@@ -1690,6 +1828,23 @@
     function escapeAttr(str) {
       return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
+
+    window.addEventListener("online", () => {
+      wakeAndCheckServer(4);
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && !socket.connected) {
+        wakeAndCheckServer(4);
+      }
+    });
+
+    wakeAndCheckServer(5);
+    setInterval(() => {
+      if (!socket.connected) {
+        wakeAndCheckServer(2);
+      }
+    }, 15000);
   </script>
 </body>
 </html>
