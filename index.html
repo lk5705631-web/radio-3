@@ -157,7 +157,6 @@
       <strong>רדיו שמעון</strong>
       <span id="connStatus" class="badge b-off">מתחבר לשרת...</span>
       <span id="broadcastStatus" class="badge b-live">שידור פעיל</span>
-      <button id="btnReconnectServer" class="secondary small" type="button">הער / חבר מחדש לשרת</button>
     </div>
     <div class="row" id="headerUserInfo">
       <span class="muted">לא מחובר</span>
@@ -447,25 +446,12 @@
   </div>
 
   <script>
-    const RENDER_FALLBACK_URL = "https://radio-2-sa9j.onrender.com";
-    const SERVER_URL =
-      window.location.hostname && window.location.hostname !== "localhost" && window.location.protocol.startsWith("http")
-        ? window.location.origin
-        : RENDER_FALLBACK_URL;
-
-    const socket = io(SERVER_URL, {
-      transports: ["polling", "websocket"],
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 20000
-    });
+    const SERVER_URL = "https://radio-2-sa9j.onrender.com";
+    const socket = io(SERVER_URL, { transports: ["websocket", "polling"] });
 
     let currentUser = null;
     let myMode = "NOT_BROADCASTING";
     let latestState = null;
-    let isWakingServer = false;
 
     let driveRootData = { publicFolder: null, personalFolder: null };
     let folderStack = [];
@@ -507,86 +493,6 @@
       producer: "מפיק",
       broadcaster: "שדרן"
     };
-
-    function setConnBadge(text, cls) {
-      const badge = document.getElementById("connStatus");
-      if (!badge) return;
-      badge.textContent = text;
-      badge.className = `badge ${cls}`;
-    }
-
-    async function wakeAndCheckServer(maxAttempts = 5) {
-      if (isWakingServer) return false;
-      isWakingServer = true;
-      if (!socket.connected) {
-        setConnBadge("מעיר / מתחבר לשרת...", "b-off");
-      }
-
-      try {
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 7000);
-          try {
-            const res = await fetch(`${SERVER_URL}/api/status?_ts=${Date.now()}`, {
-              cache: "no-store",
-              signal: controller.signal
-            });
-            clearTimeout(timer);
-            if (res.ok) {
-              const data = await res.json();
-              if (typeof data.isBroadcastStopped === "boolean") {
-                renderBroadcastBanner(data.isBroadcastStopped);
-              }
-              if (!socket.connected) {
-                socket.connect();
-              } else {
-                setConnBadge("מחובר לשרת", "b-live");
-              }
-              return true;
-            }
-          } catch (_) {
-            clearTimeout(timer);
-          }
-
-          if (attempt < maxAttempts) {
-            setConnBadge(`מעיר שרת... (ניסיון ${attempt}/${maxAttempts})`, "b-off");
-            await new Promise((r) => setTimeout(r, 2000));
-          }
-        }
-
-        if (!socket.connected) {
-          setConnBadge("מנותק מהשרת", "b-stop");
-        }
-        return false;
-      } finally {
-        isWakingServer = false;
-      }
-    }
-
-    async function clearBrowserCachesAndReconnect() {
-      try {
-        if ("caches" in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
-        }
-        if ("serviceWorker" in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map((reg) => reg.update().catch(() => {})));
-        }
-      } catch (_) {}
-
-      try {
-        socket.disconnect();
-        socket.io.opts.transports = ["polling", "websocket"];
-        socket.connect();
-      } catch (_) {}
-
-      await wakeAndCheckServer(6);
-    }
-
-    document.getElementById("btnReconnectServer").addEventListener("click", () => {
-      clearBrowserCachesAndReconnect();
-    });
 
     async function postWithFallback(primaryPath, fallbackPath, payload) {
       let res = await fetch(`${SERVER_URL}${primaryPath}`, {
@@ -938,21 +844,18 @@
     document.getElementById("mixerCrossfade").addEventListener("input", applyMixerLevels);
 
     socket.on("connect", () => {
-      setConnBadge("מחובר לשרת", "b-live");
+      const el = document.getElementById("connStatus");
+      el.textContent = "מחובר לשרת";
+      el.className = "badge b-live";
       if (currentUser) {
         socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode: myMode });
       }
     });
 
-    socket.on("connect_error", () => {
-      if (!isWakingServer) {
-        setConnBadge("מנסה להתחבר מחדש...", "b-off");
-      }
-    });
-
     socket.on("disconnect", () => {
-      setConnBadge("מנותק מהשרת", "b-stop");
-      wakeAndCheckServer(4);
+      const el = document.getElementById("connStatus");
+      el.textContent = "מנותק מהשרת";
+      el.className = "badge b-stop";
     });
 
     socket.on("staff_mode_updated", ({ mode, reason }) => {
@@ -1010,13 +913,7 @@
       const errEl = document.getElementById("loginError");
       errEl.textContent = "";
 
-      if (!username || !password) {
-        errEl.textContent = "יש להזין שם משתמש וסיסמה";
-        return;
-      }
-
       try {
-        await wakeAndCheckServer(3);
         const res = await fetch(`${SERVER_URL}/api/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1032,14 +929,11 @@
         showStaffScreen();
         renderDesktopView();
         applyMixerLevels();
-        if (!socket.connected) {
-          socket.connect();
-        }
         socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode });
         loadDriveTree();
         if (currentUser.role === "main_admin") loadUsersTable();
       } catch (_) {
-        errEl.textContent = "שגיאת חיבור לשרת. לחץ על 'הער / חבר מחדש לשרת' והמתן מספר שניות.";
+        errEl.textContent = "שגיאת חיבור לשרת. אם השרת ב-Render נרדם, המתן כדקה ונסה שוב.";
       }
     });
 
@@ -1828,23 +1722,6 @@
     function escapeAttr(str) {
       return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
-
-    window.addEventListener("online", () => {
-      wakeAndCheckServer(4);
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && !socket.connected) {
-        wakeAndCheckServer(4);
-      }
-    });
-
-    wakeAndCheckServer(5);
-    setInterval(() => {
-      if (!socket.connected) {
-        wakeAndCheckServer(2);
-      }
-    }, 15000);
   </script>
 </body>
 </html>
