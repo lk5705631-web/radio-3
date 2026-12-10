@@ -157,6 +157,27 @@
       margin-top: 10px;
       font-size: 14px;
     }
+    .drive-player-box {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .drive-embed-frame {
+      width: 100%;
+      height: 155px;
+      min-height: 155px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #020617;
+      display: block;
+    }
+    .local-audio-player {
+      width: 100%;
+      height: 54px;
+      min-height: 54px;
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -207,7 +228,7 @@
           <h2>האזנה לשידור ועלייה לקו</h2>
           <p id="listenerBroadcastBanner" class="badge b-live">השידור פעיל</p>
           <div style="margin-top:10px;">
-            <audio id="remoteBroadcastAudio" controls autoplay playsinline style="width:100%;"></audio>
+            <audio id="remoteBroadcastAudio" controls autoplay playsinline style="width:100%; height:54px;"></audio>
           </div>
           <p id="listenerCallStatus" class="muted" style="margin-top:10px;">סטטוס שיחה: ממתין</p>
           <p id="listenerMicStatus" class="muted" style="margin-top:4px;">מיקרופון שיחה: כבוי</p>
@@ -269,10 +290,17 @@
         </div>
         <div id="currentFolderPath" class="muted" style="margin-bottom:8px;">תיקייה נוכחית: -</div>
 
-        <div class="line-box" style="margin-bottom:12px;">
-          <div id="nowPlayingLabel" class="muted" style="margin-bottom:6px;">בחר שיר או מעברון מתוך התיקייה להשמעה</div>
-          <audio id="driveAudioPlayer" controls style="width:100%;"></audio>
-          <div id="drivePlayerHint" class="muted" style="margin-top:6px;"></div>
+        <div class="drive-player-box" style="margin-bottom:12px;">
+          <div id="nowPlayingLabel" style="font-weight:700; margin-bottom:8px;">בחר שיר או מעברון מתוך התיקייה להשמעה</div>
+          <iframe
+            id="driveEmbedPlayer"
+            class="drive-embed-frame hidden"
+            allow="autoplay; encrypted-media"
+            allowfullscreen
+            title="נגן Google Drive"
+          ></iframe>
+          <audio id="driveAudioPlayer" controls class="local-audio-player"></audio>
+          <div id="drivePlayerHint" class="muted" style="margin-top:8px;"></div>
         </div>
 
         <div id="driveBrowserList" class="muted">לחץ על "רענן תיקיות" לטעינת תיקיות ושירים מהדרייב.</div>
@@ -485,6 +513,7 @@
     let listenerCallMicEnabled = true;
     let activeBroadcasterSocketId = null;
     const peerConnections = new Map();
+    const remoteCallerAudios = new Map();
     const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
     const ROLE_LABELS = {
@@ -510,6 +539,17 @@
       } catch (_) {
         return false;
       }
+    }
+
+    function extractDriveFileId(rawInput) {
+      const txt = String(rawInput || "").trim();
+      if (!txt) return "";
+      const matchSlash = txt.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (matchSlash && matchSlash[1]) return matchSlash[1];
+      const matchParam = txt.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (matchParam && matchParam[1]) return matchParam[1];
+      if (/^[a-zA-Z0-9_-]{15,}$/.test(txt)) return txt;
+      return "";
     }
 
     async function postWithFallback(primaryPath, fallbackPath, payload) {
@@ -746,17 +786,6 @@
       e.target.value = "";
     });
 
-    function extractDriveFileId(rawInput) {
-      const txt = String(rawInput || "").trim();
-      if (!txt) return "";
-      const matchSlash = txt.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      if (matchSlash && matchSlash[1]) return matchSlash[1];
-      const matchParam = txt.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      if (matchParam && matchParam[1]) return matchParam[1];
-      if (/^[a-zA-Z0-9_-]{15,}$/.test(txt)) return txt;
-      return "";
-    }
-
     document.getElementById("btnImportFromDrive").addEventListener("click", () => {
       const urlInp = document.getElementById("driveImportUrlInput");
       const nameInp = document.getElementById("driveImportNameInput");
@@ -769,7 +798,7 @@
       if (!targetNode.files) targetNode.files = [];
       const id = `drive_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const title = nameInp.value.trim() || `קובץ Drive (${fileId.slice(0, 8)})`;
-      const streamUrl = `https://docs.google.com/uc?export=open&id=${encodeURIComponent(fileId)}`;
+      const streamUrl = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
 
       targetNode.files.push({ id, name: title, streamUrl, driveFileId: fileId });
       urlInp.value = "";
@@ -795,18 +824,19 @@
     function loadDesktopFileToDeck(fileId, deck) {
       ensureBroadcastMixerGraph();
       const item = findDesktopFileById(fileId);
-      const url = desktopObjectUrls.get(fileId) || (item && item.streamUrl) || "";
-      if (!item || !url) {
+      const localUrl = desktopObjectUrls.get(fileId) || "";
+      if (!item) return;
+      if (!localUrl) {
         alert("כדי לנגן קובץ מקומי במיקסר אחרי רענון עמוד, בחר/העלה שוב את הקובץ מהמכשיר");
         return;
       }
       if (deck === "A") {
-        deckAAudio.src = url;
+        deckAAudio.src = localUrl;
         connectAudioElementToMix(deckAAudio);
         deckAAudio.play().catch(() => {});
         document.getElementById("deckATitle").textContent = item.name;
       } else {
-        deckBAudio.src = url;
+        deckBAudio.src = localUrl;
         connectAudioElementToMix(deckBAudio);
         deckBAudio.play().catch(() => {});
         document.getElementById("deckBTitle").textContent = item.name;
@@ -1108,6 +1138,79 @@
       }
     }
 
+    function attachRemoteStreamToStudioMix(remoteSocketId, stream) {
+      if (!stream || !stream.getAudioTracks().length) return;
+      ensureBroadcastMixerGraph();
+
+      let audioEl = remoteCallerAudios.get(remoteSocketId);
+      if (!audioEl) {
+        audioEl = document.createElement("audio");
+        audioEl.autoplay = true;
+        audioEl.playsInline = true;
+        audioEl.muted = false;
+        audioEl.volume = 1;
+        document.body.appendChild(audioEl);
+        remoteCallerAudios.set(remoteSocketId, audioEl);
+      }
+      audioEl.srcObject = stream;
+      audioEl.play().catch(() => {});
+
+      if (mixAudioCtx && mixDestNode) {
+        if (mixAudioCtx.state === "suspended") {
+          mixAudioCtx.resume().catch(() => {});
+        }
+        try {
+          const src = mixAudioCtx.createMediaStreamSource(stream);
+          src.connect(mixDestNode);
+          syncOutgoingStreamToAllPeers();
+        } catch (_) {}
+      }
+    }
+
+    async function openCallPeerConnection(targetSocketId) {
+      if (!targetSocketId) return;
+      const prevPc = peerConnections.get(targetSocketId);
+      if (prevPc) {
+        prevPc.close();
+        peerConnections.delete(targetSocketId);
+      }
+
+      const pc = new RTCPeerConnection(RTC_CONFIG);
+      peerConnections.set(targetSocketId, pc);
+
+      if (listenerCallMicStream) {
+        listenerCallMicStream.getTracks().forEach((t) => pc.addTrack(t, listenerCallMicStream));
+      }
+
+      pc.ontrack = (e) => {
+        const audioEl = document.getElementById("remoteBroadcastAudio");
+        if (audioEl && e.streams && e.streams[0]) {
+          audioEl.srcObject = e.streams[0];
+          audioEl.muted = false;
+          audioEl.volume = 1;
+          audioEl.play().catch(() => {});
+        }
+      };
+
+      pc.onicecandidate = (e) => {
+        if (e.candidate) {
+          socket.emit("webrtc_signal", {
+            toSocketId: targetSocketId,
+            data: { candidate: e.candidate },
+            context: "broadcast_stream"
+          });
+        }
+      };
+
+      const offer = await pc.createOffer({ offerToReceiveAudio: true });
+      await pc.setLocalDescription(offer);
+      socket.emit("webrtc_signal", {
+        toSocketId: targetSocketId,
+        data: { sdp: pc.localDescription },
+        context: "broadcast_stream"
+      });
+    }
+
     document.getElementById("btnListenerStartMic").addEventListener("click", async () => {
       try {
         if (!listenerCallMicStream) {
@@ -1116,12 +1219,27 @@
         listenerCallMicEnabled = true;
         listenerCallMicStream.getAudioTracks().forEach((t) => { t.enabled = true; });
 
-        peerConnections.forEach((pc) => {
-          const alreadyHasAudio = pc.getSenders().some((s) => s.track && s.track.kind === "audio");
-          if (!alreadyHasAudio && listenerCallMicStream) {
-            listenerCallMicStream.getTracks().forEach((track) => pc.addTrack(track, listenerCallMicStream));
-          }
-        });
+        const target =
+          activeBroadcasterSocketId ||
+          (latestState && Array.isArray(latestState.users)
+            ? (
+                latestState.users.find((u) => u.role === "producer") ||
+                latestState.users.find((u) => u.role === "broadcaster" && u.mode === "LIVE") ||
+                latestState.users.find((u) => u.mode === "LIVE") ||
+                {}
+              ).socketId
+            : null);
+
+        if (peerConnections.size === 0 && target) {
+          await openCallPeerConnection(target);
+        } else {
+          peerConnections.forEach((pc) => {
+            const alreadyHasAudio = pc.getSenders().some((s) => s.track && s.track.kind === "audio");
+            if (!alreadyHasAudio && listenerCallMicStream) {
+              listenerCallMicStream.getTracks().forEach((track) => pc.addTrack(track, listenerCallMicStream));
+            }
+          });
+        }
 
         socket.emit("listener_mic_ready", {
           name: document.getElementById("listenerName").value.trim() || "מאזין"
@@ -1172,33 +1290,7 @@
         return;
       }
 
-      const prevPc = peerConnections.get(target);
-      if (prevPc) {
-        prevPc.close();
-        peerConnections.delete(target);
-      }
-
-      const pc = new RTCPeerConnection(RTC_CONFIG);
-      peerConnections.set(target, pc);
-      if (listenerCallMicStream) {
-        listenerCallMicStream.getTracks().forEach((t) => pc.addTrack(t, listenerCallMicStream));
-      }
-      pc.ontrack = (e) => {
-        if (e.streams && e.streams[0]) {
-          audioEl.srcObject = e.streams[0];
-          audioEl.muted = false;
-          audioEl.volume = 1;
-          audioEl.play().catch(() => {});
-        }
-      };
-      pc.onicecandidate = (e) => {
-        if (e.candidate) {
-          socket.emit("webrtc_signal", { toSocketId: target, data: { candidate: e.candidate }, context: "broadcast_stream" });
-        }
-      };
-      const offer = await pc.createOffer({ offerToReceiveAudio: true });
-      await pc.setLocalDescription(offer);
-      socket.emit("webrtc_signal", { toSocketId: target, data: { sdp: pc.localDescription }, context: "broadcast_stream" });
+      await openCallPeerConnection(target);
     });
 
     socket.on("webrtc_signal", async ({ fromSocketId, data, context }) => {
@@ -1208,6 +1300,7 @@
         pc = new RTCPeerConnection(RTC_CONFIG);
         peerConnections.set(fromSocketId, pc);
         ensureBroadcastMixerGraph();
+
         const outStream = getOutgoingBroadcastStream();
         if (outStream) {
           outStream.getAudioTracks().forEach((t) => pc.addTrack(t, outStream));
@@ -1216,19 +1309,41 @@
         if (listenerCallMicStream) {
           listenerCallMicStream.getTracks().forEach((t) => pc.addTrack(t, listenerCallMicStream));
         }
+
+        pc.ontrack = (e) => {
+          if (e.streams && e.streams[0]) {
+            attachRemoteStreamToStudioMix(fromSocketId, e.streams[0]);
+          }
+        };
+
         pc.onicecandidate = (e) => {
           if (e.candidate) {
-            socket.emit("webrtc_signal", { toSocketId: fromSocketId, data: { candidate: e.candidate }, context: "broadcast_stream" });
+            socket.emit("webrtc_signal", {
+              toSocketId: fromSocketId,
+              data: { candidate: e.candidate },
+              context: "broadcast_stream"
+            });
+          }
+        };
+      } else if (pc && !pc.ontrack) {
+        pc.ontrack = (e) => {
+          if (e.streams && e.streams[0]) {
+            attachRemoteStreamToStudioMix(fromSocketId, e.streams[0]);
           }
         };
       }
+
       if (!pc) return;
       if (data.sdp) {
         await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
         if (data.sdp.type === "offer") {
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
-          socket.emit("webrtc_signal", { toSocketId: fromSocketId, data: { sdp: pc.localDescription }, context: "broadcast_stream" });
+          socket.emit("webrtc_signal", {
+            toSocketId: fromSocketId,
+            data: { sdp: pc.localDescription },
+            context: "broadcast_stream"
+          });
         }
       } else if (data.candidate) {
         await pc.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(() => {});
@@ -1250,12 +1365,11 @@
         ? rawFiles.map((f, idx) => {
             const fid = String(f.id || f.fileId || `${id}_file_${idx}`);
             const fname = String(f.name || f.title || `קובץ ${idx + 1}`);
-            const streamUrl =
-              f.streamUrl ||
-              f.url ||
-              f.downloadUrl ||
-              (f.id ? `https://docs.google.com/uc?export=open&id=${encodeURIComponent(f.id)}` : "");
-            return { id: fid, name: fname, streamUrl };
+            const extractedId = extractDriveFileId(f.streamUrl || f.url || f.downloadUrl || f.id || "");
+            const streamUrl = extractedId
+              ? `https://drive.google.com/file/d/${encodeURIComponent(extractedId)}/preview`
+              : (f.streamUrl || f.url || f.downloadUrl || "");
+            return { id: fid, driveFileId: extractedId, name: fname, streamUrl };
           })
         : [];
 
@@ -1469,39 +1583,52 @@
 
     function playAudioItem(streamUrl, fileId, fileName) {
       ensureBroadcastMixerGraph();
-      const player = document.getElementById("driveAudioPlayer");
+      const iframeEl = document.getElementById("driveEmbedPlayer");
+      const audioEl = document.getElementById("driveAudioPlayer");
       const hintEl = document.getElementById("drivePlayerHint");
       document.getElementById("nowPlayingLabel").textContent = `מנגן כעת: ${fileName}`;
 
-      const targetUrl =
-        streamUrl || (fileId ? `https://docs.google.com/uc?export=open&id=${encodeURIComponent(fileId)}` : "");
+      const extractedId = extractDriveFileId(streamUrl || fileId || "");
 
-      if (!targetUrl) {
-        if (hintEl) hintEl.textContent = "אין קישור שמע זמין לקובץ זה.";
+      if (extractedId) {
+        if (audioEl) {
+          audioEl.pause();
+          audioEl.removeAttribute("src");
+          audioEl.classList.add("hidden");
+        }
+        if (iframeEl) {
+          iframeEl.classList.remove("hidden");
+          iframeEl.src = `https://drive.google.com/file/d/${encodeURIComponent(extractedId)}/preview`;
+        }
+        if (hintEl) {
+          hintEl.textContent = "נגן Google Drive המובנה נפתח בגודל מוגדל. ודא שהקובץ משותף לצפייה ב-Google Drive.";
+        }
         return;
       }
 
-      player.style.display = "block";
-      player.src = targetUrl;
-      player.muted = Boolean(latestState && latestState.isBroadcastStopped);
-      if (isSameOriginUrl(targetUrl)) {
-        connectAudioElementToMix(player);
+      if (iframeEl) {
+        iframeEl.src = "";
+        iframeEl.classList.add("hidden");
+      }
+      if (audioEl && streamUrl) {
+        audioEl.classList.remove("hidden");
+        audioEl.src = streamUrl;
+        audioEl.muted = Boolean(latestState && latestState.isBroadcastStopped);
+        if (isSameOriginUrl(streamUrl)) {
+          connectAudioElementToMix(audioEl);
+        }
+        audioEl.play().catch(() => {});
       }
       if (hintEl) {
-        hintEl.textContent = "ניגון ישיר מ-Google Drive ללא בקשת CORS; לצירוף מוזיקה ישירה למיקסר/שידור העלה קובץ דרך שולחן העבודה.";
+        hintEl.textContent = "השמעה מקומית פעילה בנגן.";
       }
-      player.play().catch(() => {
-        if (hintEl) {
-          hintEl.textContent = "לא ניתן לנגן קובץ זה ישירות בדפדפן – בדוק הרשאות שיתוף ב-Drive או העלה קובץ מהמחשב.";
-        }
-      });
       syncOutgoingStreamToAllPeers();
     }
 
     function playDriveFileByIndex(idx) {
       if (!activeFolderNode || !activeFolderNode.files || !activeFolderNode.files[idx]) return;
       const f = activeFolderNode.files[idx];
-      playAudioItem(f.streamUrl, f.id, f.name);
+      playAudioItem(f.streamUrl, f.driveFileId || f.id, f.name);
     }
 
     document.getElementById("btnGoPublicRoot").addEventListener("click", () => selectRootFolder("public"));
