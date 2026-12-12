@@ -2459,12 +2459,17 @@
       pathEl.textContent = `תיקייה נוכחית: ${activeFolderNode.name}`;
       let html = "";
 
-      const seenSubIds = new Set();
-      const subs = (activeFolderNode.subfolders || []).filter((s) => {
-        if (!s || !s.id || !isAllowedFolderForUser(s) || seenSubIds.has(s.id)) return false;
-        seenSubIds.add(s.id);
-        return true;
-      });
+           const seenSubIds = new Set();
+      const subs = (activeFolderNode.subfolders || [])
+        .filter((s) => {
+          if (!s || !s.id || !isAllowedFolderForUser(s) || seenSubIds.has(s.id)) return false;
+          seenSubIds.add(s.id);
+          return true;
+        })
+        .sort((a, b) =>
+          String(a.name || "").localeCompare(String(b.name || ""), "he", { sensitivity: "base" })
+        );
+
 
       for (let i = 0; i < subs.length; i++) {
         html += `
