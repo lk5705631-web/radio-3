@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>רדיו שמעון - שידור, תיקיות ולוח תוכניות</title>
+  <title>רדיו שמעון - אולפן שידור, וידאו, מיקסר ו-6 קווים</title>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <style>
     :root {
@@ -46,9 +46,11 @@
     .b-live { background: rgba(34,197,94,.2); color: #86efac; border: 1px solid var(--ok); }
     .b-off { background: rgba(148,163,184,.15); color: var(--muted); border: 1px solid var(--border); }
     .b-stop { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid var(--danger); }
-    .container { max-width: 1280px; margin: 18px auto; padding: 0 16px; }
+    .b-green { background: rgba(245,158,11,.2); color: #fde68a; border: 1px solid var(--warn); }
+    .container { max-width: 1340px; margin: 18px auto; padding: 0 16px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 8px; }
+    .grid-6 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
     h2, h3 { margin: 0 0 12px 0; font-size: 18px; }
     h3 { font-size: 15px; color: var(--accent); }
@@ -78,6 +80,18 @@
     button.danger { background: var(--danger); color: #fff; }
     button.small { padding: 4px 9px; font-size: 12px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .folder-top-bar {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
     .line-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
     .chat-box { height: 180px; overflow-y: auto; background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
     .chat-msg { margin-bottom: 6px; font-size: 14px; }
@@ -97,51 +111,12 @@
       background: var(--card-2);
       border-radius: 6px;
     }
-    .tree-folder-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 5px 8px;
-      margin: 4px 0;
-      background: rgba(15, 23, 42, 0.75);
-      border-radius: 6px;
-    }
-    .tree-file-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 4px 8px;
-      margin: 3px 0;
-      background: rgba(30, 41, 59, 0.55);
-      border-radius: 6px;
-    }
     .desktop-shell {
       background: radial-gradient(circle at top right, rgba(56,189,248,0.12), rgba(11,18,32,0.96));
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 14px;
       margin-top: 12px;
-    }
-    .desktop-icons {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .desktop-tile {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-      min-width: 170px;
-      cursor: pointer;
-    }
-    .desktop-tile:hover {
-      border-color: var(--accent);
     }
     .mixer-deck {
       background: var(--card-2);
@@ -185,6 +160,28 @@
       min-height: 54px;
       display: block;
     }
+    .studio-video-frame {
+      width: 100%;
+      max-height: 300px;
+      border-radius: 10px;
+      background: #020617;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .meter-track {
+      height: 10px;
+      background: #020617;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-top: 6px;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444);
+      transition: width 80ms linear;
+    }
     .active-slot-row {
       background: rgba(34, 197, 94, 0.14);
     }
@@ -196,6 +193,7 @@
       <strong>רדיו שמעון</strong>
       <span id="connStatus" class="badge b-off">מתחבר לשרת...</span>
       <span id="broadcastStatus" class="badge b-live">שידור פעיל</span>
+      <span id="videoStatusBadge" class="badge b-off">וידאו אולפן: כבוי</span>
     </div>
     <div class="row" id="headerUserInfo">
       <span class="muted">לא מחובר</span>
@@ -222,7 +220,7 @@
 
       <div class="card">
         <h2>כניסת מאזין לאתר</h2>
-        <p class="muted">האזנה לשידור החי, צפייה בלוח התוכניות לפי שעות ובשיר המתנגן, או בקשה לעלות לשידור.</p>
+        <p class="muted">האזנה או צפייה באולפן החי, לוח תוכניות לפי שעות, שיר מתנגן, או בקשה לעלות לשידור.</p>
         <label class="muted">השם שלך</label>
         <input id="listenerName" type="text" placeholder="לדוגמה: דני" />
         <label class="muted">נושא השיחה</label>
@@ -235,13 +233,24 @@
     <div id="listenerScreen" class="hidden">
       <div class="grid-2">
         <div class="card">
-          <h2>האזנה לשידור ועלייה לקו</h2>
+          <h2>האזנה וצפייה באולפן החי</h2>
           <p id="listenerBroadcastBanner" class="badge b-live">השידור פעיל</p>
 
           <div class="line-box" style="margin-top:10px;">
             <div id="listenerCurrentBroadcaster" style="font-weight:700;">בשידור כרגע: אין שדרן פעיל</div>
             <div id="listenerCurrentProgram" style="margin-top:4px; color:#38bdf8; font-weight:600;">תוכנית משודרת כעת: לא מוגדרת תוכנית לשעה זו</div>
             <div id="listenerNowPlaying" style="margin-top:6px; color:#86efac; font-weight:700;">שיר מתנגן כרגע: אין שיר פעיל</div>
+            <div id="listenerArtistInfo" style="margin-top:4px; color:#e2e8f0;">זמר: לא ידוע</div>
+            <div id="listenerAlbumInfo" style="margin-top:2px; color:#cbd5e1;">אלבום: לא ידוע</div>
+          </div>
+
+          <div class="line-box" style="margin-top:10px;">
+            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+              <strong>וידאו / מסך אולפן</strong>
+              <button id="btnToggleListenerVideo" class="secondary small">הסתר / הצג וידאו</button>
+            </div>
+            <video id="listenerStudioVideo" autoplay playsinline controls class="studio-video-frame hidden"></video>
+            <div id="listenerVideoPlaceholder" class="muted">אין שידור וידאו פעיל מהאולפן כרגע (אודיו בלבד).</div>
           </div>
 
           <div style="margin-top:10px;">
@@ -250,7 +259,7 @@
           <p id="listenerCallStatus" class="muted" style="margin-top:10px;">סטטוס שיחה: ממתין</p>
           <p id="listenerMicStatus" class="muted" style="margin-top:4px;">מיקרופון שיחה: כבוי</p>
           <div class="row" style="margin-top:10px;">
-            <button id="btnStartListening" class="ok">התחל האזנה לשידור</button>
+            <button id="btnStartListening" class="ok">התחל האזנה / צפייה</button>
             <button id="btnRequestCall" class="warn">בקש לעלות לקו שידור</button>
             <button id="btnListenerStartMic" class="ok">הפעל מיקרופון לשיחה</button>
             <button id="btnListenerToggleMute" class="secondary">השתק / פתח מיקרופון שיחה</button>
@@ -267,6 +276,12 @@
             <button id="btnSendListenerChat">שלח</button>
           </div>
         </div>
+      </div>
+
+      <!-- ארכיון הקלטות למאזינים -->
+      <div class="card">
+        <h2>הקלטות ושידורים שמורים</h2>
+        <div id="listenerArchiveList" class="muted">אין הקלטות שמורות כרגע. כשצוות האולפן מקליט שידור, ההקלטות יופיעו כאן להאזנה.</div>
       </div>
 
       <!-- לוח שידורים מלא למאזין -->
@@ -301,6 +316,9 @@
             <button id="btnToggleMyMode" class="warn">החלף מצב משדר / לא משדר</button>
             <button id="btnStartMic" class="ok">הפעל מיקרופון ושידור</button>
             <button id="btnToggleMicMute" class="secondary">השתק / פתח מיקרופון</button>
+            <button id="btnStartCamera" class="secondary">מצלמת אולפן</button>
+            <button id="btnShareScreen" class="secondary">שתף מסך</button>
+            <button id="btnStopVideo" class="danger small">כבה וידאו/מסך</button>
             <button id="btnSelfMonitor" class="secondary">ניטור עצמי באוזניות: כבוי</button>
             <button id="btnStopBroadcast" class="danger hidden">עצור שידור ראשי</button>
             <button id="btnResumeBroadcast" class="ok hidden">הפעל שידור ראשי</button>
@@ -315,31 +333,84 @@
           <div id="myScheduleSlotsList" class="muted">לא הוגדרו לך שעות שידור כרגע</div>
         </div>
 
+        <!-- תצוגת וידאו/מסך אולפן + מד עוצמה + הקלטה -->
+        <div class="grid-2" style="margin-top:12px; margin-bottom:8px;">
+          <div class="line-box">
+            <h3>תצוגת אולפן (מצלמה / מסך)</h3>
+            <video id="staffStudioPreview" autoplay playsinline muted class="studio-video-frame"></video>
+            <div class="meter-track"><div id="masterLevelBar" class="meter-fill"></div></div>
+            <div class="muted" style="margin-top:4px;">מד עוצמת שידור חי (מיקרופון + מיקסר)</div>
+          </div>
+
+          <div class="line-box">
+            <h3>הקלטת שידור וארכיון אולפן</h3>
+            <input id="recordingTitleInput" type="text" placeholder="שם להקלטה (לדוגמה: תוכנית ערב - שבת)" />
+            <div class="row">
+              <button id="btnStartRecording" class="danger">התחל הקלטה</button>
+              <button id="btnStopRecording" class="secondary">סיים ושמור הקלטה</button>
+            </div>
+            <div id="recordingStatusText" class="muted" style="margin-top:6px;">מצב הקלטה: כבוי</div>
+            <div id="staffArchiveList" style="margin-top:8px;" class="muted">אין הקלטות עדיין.</div>
+          </div>
+        </div>
+
         <audio id="selfMonitorAudio" autoplay playsinline style="display:none;"></audio>
         <div id="micStatusText" class="muted" style="margin-top:6px;">מיקרופון כבוי</div>
         <div id="quotaSummary" class="muted"></div>
       </div>
 
-      <!-- אזור תיקיות, מיקסר ונגן שמע -->
+      <!-- אזור תיקיות, העלאה משותפת לדרייב ומיקסר חכם -->
       <div id="studioMediaSection" class="card">
-        <h2>תיקיות, מיקסר והשמעת שירים</h2>
-        <div class="row" style="margin-bottom:10px;">
-          <button id="btnGoPublicRoot" class="secondary">תיקייה ציבורית</button>
-          <button id="btnGoPersonalRoot" class="secondary">התיקייה האישית שלי</button>
-          <button id="btnFolderBack" class="secondary">חזור אחורה</button>
-          <button id="btnRefreshDrive" class="ok">רענן תיקיות</button>
-        </div>
-        <div class="row" style="margin-bottom:10px;">
-          <input id="newSubFolderName" type="text" placeholder="שם תיקייה חדשה בתיקייה הנוכחית" style="flex:1; margin:0;" />
-          <button id="btnCreateSubFolder">צור תיקייה חדשה</button>
-        </div>
-        <div id="currentFolderPath" class="muted" style="margin-bottom:8px;">תיקייה נוכחית: -</div>
+        <h2>תיקיות, שמירה לדרייב ומיקסר אולפן חכם</h2>
 
+        <!-- כפתור חזרה למעלה + בחירת תיקייה -->
+        <div class="folder-top-bar">
+          <div class="row">
+            <button id="btnFolderBack" class="warn">⬅ חזור תיקייה אחת אחורה</button>
+            <button id="btnGoPersonalRoot" class="secondary">תיקייה אישית</button>
+            <button id="btnGoPublicRoot" class="secondary">תיקייה ציבורית</button>
+            <button id="btnRefreshDrive" class="ok">רענן תיקיות</button>
+          </div>
+          <div id="currentFolderPath" style="font-weight:700; color:#38bdf8;">תיקייה נוכחית: -</div>
+        </div>
+
+        <!-- יצירת תיקייה חדשה בדרייב -->
+        <div class="row" style="margin-bottom:12px;">
+          <input id="newSubFolderName" type="text" placeholder="שם תיקייה חדשה בתיקייה הנוכחית..." style="flex:1; margin:0;" />
+          <button id="btnCreateSubFolder">צור תיקייה בדרייב</button>
+        </div>
+
+        <!-- העלאת קובץ ושמירה לדרייב (משותף לכולם) + זמר ואלבום אופציונליים -->
+        <div class="line-box" style="margin-bottom:12px;">
+          <h3>שמירת קובץ משותף ב-Google Drive (לפי התיקייה שבחרת)</h3>
+          <div class="grid-3">
+            <div>
+              <label class="muted">תיקיית יעד בדרייב</label>
+              <select id="uploadTargetFolderSelect" style="margin-bottom:0;"></select>
+            </div>
+            <div>
+              <label class="muted">שם זמר (אופציונלי — ברירת מחדל: לא ידוע)</label>
+              <input id="trackArtistInput" type="text" placeholder="למשל: מוטי שטיינמץ (או השאר ריק)" style="margin-bottom:0;" />
+            </div>
+            <div>
+              <label class="muted">שם אלבום (אופציונלי — ברירת מחדל: לא ידוע)</label>
+              <input id="trackAlbumInput" type="text" placeholder="למשל: קול הנשמה (או השאר ריק)" style="margin-bottom:0;" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <input id="driveUploadFileInput" type="file" accept="audio/*" style="flex:1; margin:0; background:var(--card); color:var(--text);" />
+            <button id="btnUploadSharedToDrive" class="ok">שמור ושתף בדרייב</button>
+          </div>
+          <div id="driveUploadStatus" class="muted" style="margin-top:6px;"></div>
+        </div>
+
+        <!-- נגן -->
         <div class="drive-player-box" style="margin-bottom:12px;">
           <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-            <div id="nowPlayingLabel" style="font-weight:700;">בחר שיר או מעברון מתוך התיקייה להשמעה</div>
+            <div id="nowPlayingLabel" style="font-weight:700;">בחר קובץ מהתיקייה (או טען ל-Deck A / Deck B)</div>
             <button id="btnClearNowPlaying" class="secondary small">אפס תצוגת שיר למאזינים</button>
           </div>
+          <audio id="driveAudioPlayer" controls crossorigin="anonymous" class="local-audio-player"></audio>
           <iframe
             id="driveEmbedPlayer"
             class="drive-embed-frame hidden"
@@ -347,88 +418,53 @@
             allowfullscreen
             title="נגן Google Drive"
           ></iframe>
-          <audio id="driveAudioPlayer" controls class="local-audio-player"></audio>
           <div id="drivePlayerHint" class="muted" style="margin-top:8px;"></div>
         </div>
 
+        <!-- רשימה פשוטה של תיקיות וקבצים (ללא עץ תיקיות) -->
         <div id="driveBrowserList" class="muted">לחץ על "רענן תיקיות" לטעינת תיקיות ושירים מהדרייב.</div>
 
-        <div class="line-box" style="margin-top:10px;">
-          <h3>מבנה התיקיות המלא (לחץ על תיקייה כדי להיכנס ולראות מה יש בפנים)</h3>
-          <div id="driveStructureTree" class="muted">אין מבנה תיקיות להצגה עדיין</div>
-        </div>
-
+        <!-- מיקסר Deck A / Deck B + Auto-DJ + Ducking -->
         <div class="desktop-shell">
-          <h3>שולחן עבודה מקומי למסך (תיקייה אישית, תיקייה ציבורית, העלאות ומיקסר)</h3>
-          <div class="desktop-icons">
-            <div class="desktop-tile" onclick="openDesktopRoot('personal')">
-              <strong>📁 התיקייה האישית</strong>
-              <div class="muted">לחץ לפתיחת תיקייה אישית</div>
-            </div>
-            <div class="desktop-tile" onclick="openDesktopRoot('public')">
-              <strong>📁 התיקייה הציבורית</strong>
-              <div class="muted">לחץ לפתיחת תיקייה ציבורית</div>
-            </div>
-          </div>
-
-          <div class="row" style="margin-bottom:8px;">
-            <button id="btnDesktopBack" class="secondary small">חזור בתיקיות המסך</button>
-            <span id="desktopPathLabel" class="muted">מיקום: התיקייה האישית</span>
-          </div>
-
+          <h3>מיקסר מוזיקה חכם (Deck A / Deck B + Auto-DJ + הנמכה אוטומטית בדיבור)</h3>
           <div class="row" style="margin-bottom:10px;">
-            <input id="desktopNewFolderInput" type="text" placeholder="שם תיקייה חדשה בשולחן העבודה..." style="flex:1; margin:0;" />
-            <button id="btnDesktopCreateFolder" class="small">צור תיקייה</button>
-          </div>
-
-          <div class="row" style="margin-bottom:10px;">
-            <label class="secondary small" style="padding:6px 10px; border-radius:8px; cursor:pointer; margin:0;">
-              העלה קבצי מוזיקה
-              <input id="desktopUploadFiles" type="file" accept="audio/*" multiple style="display:none;" />
+            <label style="font-size:13px; margin:0;">
+              <input id="chkAutoDj" type="checkbox" style="width:auto; margin:0 0 0 6px;" />
+              Auto-DJ (מעבר אוטומטי לשיר הבא בתיקייה כששיר מסתיים)
             </label>
-            <label class="secondary small" style="padding:6px 10px; border-radius:8px; cursor:pointer; margin:0;">
-              העלה תיקייה מהמחשב
-              <input id="desktopUploadFolder" type="file" accept="audio/*" webkitdirectory directory multiple style="display:none;" />
+            <label style="font-size:13px; margin:0;">
+              <input id="chkAutoDuck" type="checkbox" checked style="width:auto; margin:0 0 0 6px;" />
+              הנמכת מוזיקה אוטומטית (Ducking) כשהמיקרופון פתוח
             </label>
+            <button id="btnAutoCrossfade" class="secondary small">מעבר חלק אוטומטי (Crossfade)</button>
           </div>
 
-          <div class="row" style="margin-bottom:10px;">
-            <input id="driveImportUrlInput" type="text" placeholder="הדבק קישור או ID של קובץ שמע מ-Google Drive..." style="flex:2; margin:0;" />
-            <input id="driveImportNameInput" type="text" placeholder="שם לקובץ (אופציונלי)" style="flex:1; margin:0;" />
-            <button id="btnImportFromDrive" class="ok small">ייבא מ-Drive</button>
-          </div>
-
-          <div id="desktopItemsContainer" class="line-box" style="margin-bottom:12px;"></div>
-
-          <div class="line-box">
-            <h3>מיקסר מוזיקה (Deck A / Deck B) מתוך תיקיות המסך</h3>
-            <div class="grid-2" style="margin-bottom:10px;">
-              <div class="mixer-deck">
-                <h3>ערוץ A</h3>
-                <div id="deckATitle" class="muted" style="margin-bottom:6px;">לא נטען קובץ</div>
-                <div class="row" style="margin-bottom:8px;">
-                  <button id="btnDeckAPlay" class="ok small">נגן / השהה A</button>
-                  <button id="btnDeckAStop" class="danger small">עצור A</button>
-                </div>
-                <label class="muted">עוצמת ערוץ A: <span id="deckAVolLabel">80%</span></label>
-                <input id="deckAVol" type="range" min="0" max="100" value="80" />
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div class="mixer-deck">
+              <h3>ערוץ A</h3>
+              <div id="deckATitle" class="muted" style="margin-bottom:6px;">לא נטען קובץ</div>
+              <div class="row" style="margin-bottom:8px;">
+                <button id="btnDeckAPlay" class="ok small">נגן / השהה A</button>
+                <button id="btnDeckAStop" class="danger small">עצור A</button>
               </div>
-
-              <div class="mixer-deck">
-                <h3>ערוץ B</h3>
-                <div id="deckBTitle" class="muted" style="margin-bottom:6px;">לא נטען קובץ</div>
-                <div class="row" style="margin-bottom:8px;">
-                  <button id="btnDeckBPlay" class="ok small">נגן / השהה B</button>
-                  <button id="btnDeckBStop" class="danger small">עצור B</button>
-                </div>
-                <label class="muted">עוצמת ערוץ B: <span id="deckBVolLabel">80%</span></label>
-                <input id="deckBVol" type="range" min="0" max="100" value="80" />
-              </div>
+              <label class="muted">עוצמת ערוץ A: <span id="deckAVolLabel">80%</span></label>
+              <input id="deckAVol" type="range" min="0" max="100" value="80" />
             </div>
 
-            <label class="muted">מעבר בין ערוץ A לערוץ B (Crossfader): <span id="crossfadeLabel">מרכז</span></label>
-            <input id="mixerCrossfade" type="range" min="0" max="100" value="50" />
+            <div class="mixer-deck">
+              <h3>ערוץ B</h3>
+              <div id="deckBTitle" class="muted" style="margin-bottom:6px;">לא נטען קובץ</div>
+              <div class="row" style="margin-bottom:8px;">
+                <button id="btnDeckBPlay" class="ok small">נגן / השהה B</button>
+                <button id="btnDeckBStop" class="danger small">עצור B</button>
+              </div>
+              <label class="muted">עוצמת ערוץ B: <span id="deckBVolLabel">80%</span></label>
+              <input id="deckBVol" type="range" min="0" max="100" value="80" />
+            </div>
           </div>
+
+          <label class="muted">מעבר בין ערוץ A לערוץ B (Crossfader): <span id="crossfadeLabel">מרכז</span></label>
+          <input id="mixerCrossfade" type="range" min="0" max="100" value="50" />
         </div>
       </div>
 
@@ -436,7 +472,6 @@
       <div id="mainAdminPanel" class="card hidden">
         <h2>ניהול מנהל ראשי (לוח תוכניות לפי שעות, מכסות, משתמשים והרשאות)</h2>
         <div class="grid-2">
-          <!-- הוספת משבצת ללוח השידורים -->
           <div class="line-box">
             <h3>הוספת תוכנית ללוח השידורים (נשמר בשיטס)</h3>
             <label class="muted">יום בשבוע</label>
@@ -492,7 +527,6 @@
           </div>
         </div>
 
-        <!-- טבלת לוח השידורים השמורה בשיטס -->
         <h3>לוח השידורים השמור ב-Google Sheets</h3>
         <div style="overflow-x:auto; margin-bottom:16px;">
           <table>
@@ -539,14 +573,14 @@
         <button id="btnDelCreateUser" class="ok">צור משתמש</button>
       </div>
 
-      <!-- קווי שיחה 1-4 ותור מאזינים -->
+      <!-- 6 קווי שיחה + חדר ירוק למרואיינים + תור מאזינים -->
       <div id="callLinesSection" class="card">
-        <h2 id="callLinesTitle">קווי שיחה 1–4 ותור מאזינים</h2>
+        <h2 id="callLinesTitle">קווי שיחה 1–6, חדר ירוק ותור מאזינים</h2>
         <div id="waitingQueueBox" class="line-box" style="margin-bottom:12px;">
           <h3>מאזינים ממתינים לעלייה לשידור</h3>
           <div id="waitingCallersList" class="muted">אין מאזינים בתור כרגע</div>
         </div>
-        <div id="linesGrid" class="grid-4"></div>
+        <div id="linesGrid" class="grid-6"></div>
       </div>
 
       <!-- צ'אט ומסכים -->
@@ -575,6 +609,7 @@
   <script>
     const SERVER_URL = "https://radio-2-sa9j.onrender.com";
     const socket = io(SERVER_URL, { transports: ["polling", "websocket"] });
+    const LINE_NUMBERS = [1, 2, 3, 4, 5, 6];
 
     let currentUser = null;
     let myMode = "NOT_BROADCASTING";
@@ -585,28 +620,30 @@
     let driveRootData = { publicFolder: null, personalFolder: null };
     let folderStack = [];
     let activeFolderNode = null;
-    let expandedFolderIds = new Set();
-    let treeNodesById = new Map();
-
-    const DESKTOP_STORAGE_KEY = "radio_shimon_desktop_v1";
-    let desktopTree = loadDesktopTree();
-    let desktopCurrentPath = ["personal"];
-    let desktopHistory = [];
-    const desktopObjectUrls = new Map();
+    let flatFoldersById = new Map();
+    let currentAutoDjIndex = -1;
 
     const deckAAudio = new Audio();
     const deckBAudio = new Audio();
+    deckAAudio.crossOrigin = "anonymous";
+    deckBAudio.crossOrigin = "anonymous";
     deckAAudio.preload = "auto";
     deckBAudio.preload = "auto";
 
     let localMicStream = null;
     let micEnabled = true;
     let selfMonitorEnabled = false;
+    let studioVideoStream = null;
 
     let mixAudioCtx = null;
     let mixDestNode = null;
     let micGainNode = null;
+    let analyserNode = null;
     const wiredMediaElements = new WeakSet();
+
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    const archiveRecordings = []; // { id, title, dateStr, url }
 
     let listenerCallMicStream = null;
     let listenerCallMicEnabled = true;
@@ -623,23 +660,16 @@
     };
 
     const ROLE_DESCRIPTIONS = {
-      main_admin: "מבט מנהל ראשי: ניהול שידור, לוח תוכניות לפי שעות בשיטס, מיקסר ותיקיות, סינון קווים 1–4, מכסות ומשתמשים.",
-      admin: "מבט מנהל: ניהול שידור, מיקסר ותיקיות, ניטור קווי שיחה וצ'אט.",
-      producer: "מבט מפיק: סינון מאזינים בתור, הפעלת קווי שיחה 1–4, העברת מאזינים לשדרן ותיאום בצ'אט.",
-      broadcaster: "מבט שדרן: שידור, צפייה בשעות השידור שלך, מיקסר מוזיקה ותיקיות, צ'אט, וקווים שהועברו אליך לשידור."
+      main_admin: "מבט מנהל ראשי: ניהול שידור, וידאו/מסך, הקלטות, לוח תוכניות, מיקסר, תיקיות ו-6 קווי שיחה.",
+      admin: "מבט מנהל: ניהול שידור, וידאו/מסך, הקלטות, מיקסר, תיקיות, קווי שיחה 1–6 וצ'אט.",
+      producer: "מבט מפיק: חדר ירוק למרואיינים, סינון מאזינים בקווים 1–6, העברת מאזינים לשדרן ותיאום בצ'אט.",
+      broadcaster: "מבט שדרן: שידור, וידאו/מסך, הקלטות, מיקסר חכם, תיקיות, צ'אט וקווים שהועברו אליך לשידור."
     };
 
     const HEBREW_DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
-    function isSameOriginUrl(urlStr) {
-      if (!urlStr) return false;
-      if (urlStr.startsWith("blob:") || urlStr.startsWith("data:")) return true;
-      try {
-        const parsed = new URL(urlStr, window.location.href);
-        return parsed.origin === window.location.origin;
-      } catch (_) {
-        return false;
-      }
+    function getDriveProxyStreamUrl(driveFileId) {
+      return `${SERVER_URL}/api/drive/stream/${encodeURIComponent(driveFileId)}`;
     }
 
     function extractDriveFileId(rawInput) {
@@ -669,13 +699,36 @@
       return res.json();
     }
 
-    function publishNowPlayingTrack(trackName) {
+    function publishNowPlayingMeta(trackName, artist, album) {
       const cleanName = String(trackName || "").trim();
+      const cleanArtist = String(artist || "").trim() || "לא ידוע";
+      const cleanAlbum = String(album || "").trim() || "לא ידוע";
       if (currentUser && ["broadcaster", "main_admin", "admin"].includes(currentUser.role)) {
         socket.emit("broadcaster_now_playing", {
           trackName: cleanName,
+          artist: cleanArtist,
+          album: cleanAlbum,
           byUser: currentUser.username
         });
+      }
+    }
+
+    function updateListenerTrackDisplay(trackName, artist, album) {
+      const tEl = document.getElementById("listenerNowPlaying");
+      const aEl = document.getElementById("listenerArtistInfo");
+      const alEl = document.getElementById("listenerAlbumInfo");
+      const cleanTrack = String(trackName || "").trim();
+      const cleanArtist = String(artist || "").trim() || "לא ידוע";
+      const cleanAlbum = String(album || "").trim() || "לא ידוע";
+
+      if (tEl) {
+        tEl.textContent = cleanTrack ? `שיר מתנגן כרגע: ${cleanTrack}` : "שיר מתנגן כרגע: אין שיר פעיל";
+      }
+      if (aEl) {
+        aEl.textContent = `זמר: ${cleanTrack ? cleanArtist : "לא ידוע"}`;
+      }
+      if (alEl) {
+        alEl.textContent = `אלבום: ${cleanTrack ? cleanAlbum : "לא ידוע"}`;
       }
     }
 
@@ -738,7 +791,6 @@
       const sorted = sortScheduleSlots(cachedSchedules);
       const now = new Date();
 
-      // 1. תצוגת המשבצות של השדרן המחובר
       const myBox = document.getElementById("myScheduleSlotsList");
       if (myBox && currentUser) {
         const mySlots = sorted.filter((s) => s.broadcaster === currentUser.username);
@@ -763,7 +815,6 @@
         }
       }
 
-      // 2. טבלת ניהול למנהל ראשי
       const adminBody = document.getElementById("adminScheduleTableBody");
       if (adminBody) {
         if (!sorted.length) {
@@ -788,7 +839,6 @@
         }
       }
 
-      // 3. טבלת לוח שידורים מלא למאזין
       const listenerBody = document.getElementById("listenerScheduleTableBody");
       if (listenerBody) {
         if (!sorted.length) {
@@ -815,8 +865,7 @@
     function updateListenerLiveInfo(st) {
       const bEl = document.getElementById("listenerCurrentBroadcaster");
       const pEl = document.getElementById("listenerCurrentProgram");
-      const tEl = document.getElementById("listenerNowPlaying");
-      if (!bEl || !pEl || !tEl || !st) return;
+      if (!bEl || !pEl || !st) return;
 
       const users = Array.isArray(st.users) ? st.users : [];
       const liveBroadcasters = users.filter(
@@ -850,25 +899,52 @@
           : "תוכנית משודרת כעת: לא מוגדרת תוכנית לשעה זו";
       }
 
-      const track = String(st.nowPlayingTrack || "").trim();
-      tEl.textContent = track
-        ? `שיר מתנגן כרגע: ${track}`
-        : "שיר מתנגן כרגע: אין שיר פעיל";
+      updateListenerTrackDisplay(
+        st.nowPlayingTrack || "",
+        st.nowPlayingArtist || "לא ידוע",
+        st.nowPlayingAlbum || "לא ידוע"
+      );
     }
 
     function ensureBroadcastMixerGraph() {
-      if (mixAudioCtx && mixDestNode) return;
+      if (mixAudioCtx && mixDestNode && analyserNode) return;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       mixAudioCtx = new AudioCtx();
       mixDestNode = mixAudioCtx.createMediaStreamDestination();
+      analyserNode = mixAudioCtx.createAnalyser();
+      analyserNode.fftSize = 256;
+      mixDestNode.stream.getAudioTracks().length;
+      try {
+        const destSrc = mixAudioCtx.createMediaStreamSource(mixDestNode.stream);
+        destSrc.connect(analyserNode);
+      } catch (_) {}
+      startMeterLoop();
+    }
+
+    function startMeterLoop() {
+      const bar = document.getElementById("masterLevelBar");
+      if (!bar || !analyserNode) return;
+      const dataArr = new Uint8Array(analyserNode.frequencyBinCount);
+      function tick() {
+        analyserNode.getByteFrequencyData(dataArr);
+        let sum = 0;
+        for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
+        const avg = dataArr.length ? (sum / dataArr.length) / 255 : 0;
+        const pct = Math.min(100, Math.round(avg * 165));
+        bar.style.width = `${pct}%`;
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
     }
 
     function connectAudioElementToMix(mediaEl) {
       if (!mediaEl || !mixAudioCtx || !mixDestNode || wiredMediaElements.has(mediaEl)) return;
-      if (!isSameOriginUrl(mediaEl.currentSrc || mediaEl.src || "")) return;
+      if (mixAudioCtx.state === "suspended") {
+        mixAudioCtx.resume().catch(() => {});
+      }
       try {
-        const src = mixAudioCtx.createMediaStreamSource(mediaEl);
+        const src = mixAudioCtx.createMediaElementSource(mediaEl);
         src.connect(mixDestNode);
         src.connect(mixAudioCtx.destination);
         wiredMediaElements.add(mediaEl);
@@ -889,250 +965,163 @@
         micGainNode.connect(mixDestNode);
       }
       applyBroadcastAudioRules();
+      applyMixerLevels();
     }
 
     function getOutgoingBroadcastStream() {
-      if (mixDestNode && mixDestNode.stream && mixDestNode.stream.getAudioTracks().length > 0) {
-        return mixDestNode.stream;
+      const tracks = [];
+      if (mixDestNode && mixDestNode.stream) {
+        mixDestNode.stream.getAudioTracks().forEach((t) => tracks.push(t));
+      } else if (localMicStream) {
+        localMicStream.getAudioTracks().forEach((t) => tracks.push(t));
       }
-      return localMicStream;
+      if (studioVideoStream) {
+        studioVideoStream.getVideoTracks().forEach((t) => tracks.push(t));
+      }
+      return tracks.length ? new MediaStream(tracks) : localMicStream;
     }
 
     function syncOutgoingStreamToAllPeers() {
       const outStream = getOutgoingBroadcastStream();
       if (!outStream) return;
-      const outTrack = outStream.getAudioTracks()[0];
-      if (!outTrack) return;
+      const outAudioTrack = outStream.getAudioTracks()[0] || null;
+      const outVideoTrack = outStream.getVideoTracks()[0] || null;
 
       peerConnections.forEach((pc) => {
-        const audioSender = pc.getSenders().find((s) => s.track && s.track.kind === "audio");
-        if (audioSender) {
-          audioSender.replaceTrack(outTrack).catch(() => {});
+        if (outAudioTrack) {
+          const audioSender = pc.getSenders().find((s) => s.track && s.track.kind === "audio");
+          if (audioSender) audioSender.replaceTrack(outAudioTrack).catch(() => {});
+          else pc.addTrack(outAudioTrack, outStream);
+        }
+        if (outVideoTrack) {
+          const videoSender = pc.getSenders().find((s) => s.track && s.track.kind === "video");
+          if (videoSender) videoSender.replaceTrack(outVideoTrack).catch(() => {});
+          else pc.addTrack(outVideoTrack, outStream);
+        }
+      });
+    }
+
+    async function startStudioVideo(mode) {
+      try {
+        stopStudioVideo(false);
+        if (mode === "screen") {
+          studioVideoStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
         } else {
-          pc.addTrack(outTrack, outStream);
+          studioVideoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         }
-      });
-    }
-
-    function loadDesktopTree() {
-      try {
-        const raw = localStorage.getItem(DESKTOP_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.personal && parsed.public) return parsed;
+        const preview = document.getElementById("staffStudioPreview");
+        if (preview) {
+          preview.srcObject = studioVideoStream;
+          preview.play().catch(() => {});
         }
-      } catch (_) {}
-      return {
-        personal: { id: "personal", name: "התיקייה האישית", folders: {}, files: [] },
-        public: { id: "public", name: "התיקייה הציבורית", folders: {}, files: [] }
-      };
-    }
-
-    function saveDesktopTree() {
-      try {
-        localStorage.setItem(DESKTOP_STORAGE_KEY, JSON.stringify(desktopTree));
-      } catch (_) {}
-    }
-
-    function getDesktopNode(pathArr) {
-      if (!Array.isArray(pathArr) || !pathArr.length) return desktopTree.personal;
-      let node = desktopTree[pathArr[0]] || desktopTree.personal;
-      for (let i = 1; i < pathArr.length; i++) {
-        if (node && node.folders && node.folders[pathArr[i]]) {
-          node = node.folders[pathArr[i]];
-        }
+        socket.emit("studio_video_state", { active: true, mode });
+        syncOutgoingStreamToAllPeers();
+      } catch (_) {
+        alert("לא ניתן להפעיל מצלמה או שיתוף מסך");
       }
-      return node;
     }
 
-    function openDesktopRoot(rootKey) {
-      desktopHistory.push([...desktopCurrentPath]);
-      desktopCurrentPath = [rootKey];
-      renderDesktopView();
-    }
-
-    function renderDesktopView() {
-      const currentNode = getDesktopNode(desktopCurrentPath);
-      const pathEl = document.getElementById("desktopPathLabel");
-      const boxEl = document.getElementById("desktopItemsContainer");
-      if (!currentNode || !pathEl || !boxEl) return;
-
-      const names = desktopCurrentPath.map((k, idx) => {
-        if (idx === 0) return k === "public" ? "התיקייה הציבורית" : "התיקייה האישית";
-        const n = getDesktopNode(desktopCurrentPath.slice(0, idx + 1));
-        return n ? n.name : k;
-      });
-      pathEl.textContent = `מיקום: ${names.join(" / ")}`;
-
-      const subFolders = Object.values(currentNode.folders || {});
-      const files = Array.isArray(currentNode.files) ? currentNode.files : [];
-
-      let html = "";
-      subFolders.forEach((f) => {
-        html += `
-          <div class="item-row">
-            <strong>📁 ${escapeHtml(f.name)}</strong>
-            <button class="small" onclick="enterDesktopFolder('${escapeAttr(f.id)}')">פתח תיקייה</button>
-          </div>
-        `;
-      });
-
-      files.forEach((fileItem) => {
-        html += `
-          <div class="item-row">
-            <span>🎵 ${escapeHtml(fileItem.name)}</span>
-            <div class="row">
-              <button class="ok small" onclick="loadDesktopFileToDeck('${escapeAttr(fileItem.id)}', 'A')">טען ל-A</button>
-              <button class="warn small" onclick="loadDesktopFileToDeck('${escapeAttr(fileItem.id)}', 'B')">טען ל-B</button>
-            </div>
-          </div>
-        `;
-      });
-
-      if (!subFolders.length && !files.length) {
-        html = `<div class="muted">התיקייה ריקה – ניתן ליצור תיקייה חדשה, להעלות קבצים/תיקייה או לייבא מ-Google Drive.</div>`;
+    function stopStudioVideo(notifyServer = true) {
+      if (studioVideoStream) {
+        studioVideoStream.getTracks().forEach((t) => t.stop());
+        studioVideoStream = null;
       }
-      boxEl.innerHTML = html;
+      const preview = document.getElementById("staffStudioPreview");
+      if (preview) preview.srcObject = null;
+      if (notifyServer) {
+        socket.emit("studio_video_state", { active: false, mode: "none" });
+      }
     }
 
-    function enterDesktopFolder(folderId) {
-      const currentNode = getDesktopNode(desktopCurrentPath);
-      if (!currentNode || !currentNode.folders || !currentNode.folders[folderId]) return;
-      desktopHistory.push([...desktopCurrentPath]);
-      desktopCurrentPath.push(folderId);
-      renderDesktopView();
-    }
+    document.getElementById("btnStartCamera").addEventListener("click", () => startStudioVideo("camera"));
+    document.getElementById("btnShareScreen").addEventListener("click", () => startStudioVideo("screen"));
+    document.getElementById("btnStopVideo").addEventListener("click", () => stopStudioVideo(true));
 
-    document.getElementById("btnDesktopBack").addEventListener("click", () => {
-      if (desktopHistory.length > 0) {
-        desktopCurrentPath = desktopHistory.pop();
-        renderDesktopView();
-      } else if (desktopCurrentPath.length > 1) {
-        desktopCurrentPath.pop();
-        renderDesktopView();
+    socket.on("studio_video_updated", ({ active, mode, broadcasterSocketId }) => {
+      const badge = document.getElementById("videoStatusBadge");
+      if (badge) {
+        badge.textContent = active
+          ? `וידאו אולפן: ${mode === "screen" ? "שיתוף מסך" : "מצלמה"}`
+          : "וידאו אולפן: כבוי";
+        badge.className = active ? "badge b-live" : "badge b-off";
+      }
+      const ph = document.getElementById("listenerVideoPlaceholder");
+      const vid = document.getElementById("listenerStudioVideo");
+      if (!active && ph && vid) {
+        vid.srcObject = null;
+        vid.classList.add("hidden");
+        ph.classList.remove("hidden");
+        ph.textContent = "שידור הווידאו מהאולפן הסתיים (אודיו בלבד).";
+      } else if (active && broadcasterSocketId && !document.getElementById("listenerScreen").classList.contains("hidden")) {
+        openCallPeerConnection(broadcasterSocketId, true);
       }
     });
 
-    document.getElementById("btnDesktopCreateFolder").addEventListener("click", () => {
-      const inp = document.getElementById("desktopNewFolderInput");
-      const name = inp.value.trim();
-      if (!name) return;
-      const currentNode = getDesktopNode(desktopCurrentPath);
-      if (!currentNode.folders) currentNode.folders = {};
-      const id = `f_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      currentNode.folders[id] = { id, name, folders: {}, files: [] };
-      inp.value = "";
-      saveDesktopTree();
-      renderDesktopView();
+    document.getElementById("btnToggleListenerVideo").addEventListener("click", () => {
+      const vid = document.getElementById("listenerStudioVideo");
+      if (!vid) return;
+      vid.classList.toggle("hidden");
     });
 
-    function addFilesToDesktopNode(targetNode, fileList) {
-      if (!targetNode.files) targetNode.files = [];
-      for (const file of fileList) {
-        const id = `audio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const url = URL.createObjectURL(file);
-        desktopObjectUrls.set(id, url);
-        targetNode.files.push({ id, name: file.name });
-      }
-      saveDesktopTree();
-      renderDesktopView();
-    }
-
-    document.getElementById("desktopUploadFiles").addEventListener("change", (e) => {
-      const list = Array.from(e.target.files || []);
-      if (!list.length) return;
-      addFilesToDesktopNode(getDesktopNode(desktopCurrentPath), list);
-      e.target.value = "";
-    });
-
-    document.getElementById("desktopUploadFolder").addEventListener("change", (e) => {
-      const list = Array.from(e.target.files || []);
-      if (!list.length) return;
-      const rootNode = getDesktopNode(desktopCurrentPath);
-      for (const file of list) {
-        const rel = file.webkitRelativePath || file.name;
-        const parts = rel.split("/").filter(Boolean);
-        let pointer = rootNode;
-        for (let i = 0; i < parts.length - 1; i++) {
-          const folderName = parts[i];
-          if (!pointer.folders) pointer.folders = {};
-          let existing = Object.values(pointer.folders).find((x) => x.name === folderName);
-          if (!existing) {
-            const fid = `uf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-            existing = { id: fid, name: folderName, folders: {}, files: [] };
-            pointer.folders[fid] = existing;
-          }
-          pointer = existing;
-        }
-        const id = `audio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        desktopObjectUrls.set(id, URL.createObjectURL(file));
-        if (!pointer.files) pointer.files = [];
-        pointer.files.push({ id, name: file.name });
-      }
-      saveDesktopTree();
-      renderDesktopView();
-      e.target.value = "";
-    });
-
-    document.getElementById("btnImportFromDrive").addEventListener("click", () => {
-      const urlInp = document.getElementById("driveImportUrlInput");
-      const nameInp = document.getElementById("driveImportNameInput");
-      const fileId = extractDriveFileId(urlInp.value);
-      if (!fileId) {
-        alert("לא זוהה מזהה קובץ תקין של Google Drive");
+    function loadDriveTrackToDeck(driveFileId, fileName, deck, artist = "לא ידוע", album = "לא ידוע", indexInFolder = -1) {
+      const cleanId = extractDriveFileId(driveFileId);
+      if (!cleanId) {
+        alert("מזהה קובץ Drive לא תקין");
         return;
       }
-      const targetNode = getDesktopNode(desktopCurrentPath);
-      if (!targetNode.files) targetNode.files = [];
-      const id = `drive_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const title = nameInp.value.trim() || `קובץ Drive (${fileId.slice(0, 8)})`;
-      const streamUrl = `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
-
-      targetNode.files.push({ id, name: title, streamUrl, driveFileId: fileId });
-      urlInp.value = "";
-      nameInp.value = "";
-      saveDesktopTree();
-      renderDesktopView();
-    });
-
-    function findDesktopFileById(fileId) {
-      const searchNode = (node) => {
-        if (!node) return null;
-        const found = (node.files || []).find((f) => f.id === fileId);
-        if (found) return found;
-        for (const sub of Object.values(node.folders || {})) {
-          const subFound = searchNode(sub);
-          if (subFound) return subFound;
-        }
-        return null;
-      };
-      return searchNode(desktopTree.personal) || searchNode(desktopTree.public);
-    }
-
-    function loadDesktopFileToDeck(fileId, deck) {
       ensureBroadcastMixerGraph();
-      const item = findDesktopFileById(fileId);
-      const localUrl = desktopObjectUrls.get(fileId) || "";
-      if (!item) return;
-      if (!localUrl) {
-        alert("כדי לנגן קובץ מקומי במיקסר אחרי רענון עמוד, בחר/העלה שוב את הקובץ מהמכשיר");
-        return;
+      if (mixAudioCtx && mixAudioCtx.state === "suspended") {
+        mixAudioCtx.resume().catch(() => {});
       }
-      if (deck === "A") {
-        deckAAudio.src = localUrl;
-        connectAudioElementToMix(deckAAudio);
-        deckAAudio.play().catch(() => {});
-        document.getElementById("deckATitle").textContent = item.name;
-      } else {
-        deckBAudio.src = localUrl;
-        connectAudioElementToMix(deckBAudio);
-        deckBAudio.play().catch(() => {});
-        document.getElementById("deckBTitle").textContent = item.name;
+      if (indexInFolder >= 0) {
+        currentAutoDjIndex = indexInFolder;
       }
-      publishNowPlayingTrack(item.name);
+
+      const cleanArtist = String(artist || "").trim() || "לא ידוע";
+      const cleanAlbum = String(album || "").trim() || "לא ידוע";
+      const streamUrl = getDriveProxyStreamUrl(cleanId);
+      const targetAudio = deck === "B" ? deckBAudio : deckAAudio;
+      const titleEl = document.getElementById(deck === "B" ? "deckBTitle" : "deckATitle");
+
+      targetAudio.crossOrigin = "anonymous";
+      targetAudio.src = streamUrl;
+      connectAudioElementToMix(targetAudio);
+
+      if (titleEl) {
+        titleEl.textContent = `${fileName} | זמר: ${cleanArtist} | אלבום: ${cleanAlbum}`;
+      }
+      document.getElementById("nowPlayingLabel").textContent =
+        `מתנגן במיקסר (ערוץ ${deck}): ${fileName} (זמר: ${cleanArtist}, אלבום: ${cleanAlbum})`;
+
+      targetAudio.play().catch(() => {
+        alert("לא הצלחנו לנגן את הקובץ ישירות. ודא שהקובץ משותף ב-Drive.");
+      });
+
+      publishNowPlayingMeta(fileName, cleanArtist, cleanAlbum);
       applyMixerLevels();
       syncOutgoingStreamToAllPeers();
     }
+
+    function playNextAutoDjTrack() {
+      const autoDj = document.getElementById("chkAutoDj");
+      if (!autoDj || !autoDj.checked) return;
+      const files = (activeFolderNode && Array.isArray(activeFolderNode.files)) ? activeFolderNode.files : [];
+      if (!files.length) return;
+      const nextIdx = (currentAutoDjIndex + 1) % files.length;
+      const nextFile = files[nextIdx];
+      if (!nextFile) return;
+      loadDriveTrackToDeck(
+        nextFile.driveFileId || nextFile.id,
+        nextFile.name,
+        "A",
+        nextFile.artist || "לא ידוע",
+        nextFile.album || "לא ידוע",
+        nextIdx
+      );
+    }
+
+    deckAAudio.addEventListener("ended", playNextAutoDjTrack);
+    deckBAudio.addEventListener("ended", playNextAutoDjTrack);
 
     function applyMixerLevels() {
       const volA = Number(document.getElementById("deckAVol").value || 80) / 100;
@@ -1142,8 +1131,20 @@
       const gainA = cf <= 0.5 ? 1 : (1 - cf) * 2;
       const gainB = cf >= 0.5 ? 1 : cf * 2;
 
-      deckAAudio.volume = Math.max(0, Math.min(1, volA * gainA));
-      deckBAudio.volume = Math.max(0, Math.min(1, volB * gainB));
+      const duckChk = document.getElementById("chkAutoDuck");
+      const isMicSpeaking = Boolean(
+        duckChk &&
+        duckChk.checked &&
+        currentUser &&
+        myMode === "LIVE" &&
+        micEnabled &&
+        localMicStream &&
+        !(latestState && latestState.isBroadcastStopped)
+      );
+      const duckFactor = isMicSpeaking ? 0.25 : 1;
+
+      deckAAudio.volume = Math.max(0, Math.min(1, volA * gainA * duckFactor));
+      deckBAudio.volume = Math.max(0, Math.min(1, volB * gainB * duckFactor));
 
       document.getElementById("deckAVolLabel").textContent = `${Math.round(volA * 100)}%`;
       document.getElementById("deckBVolLabel").textContent = `${Math.round(volB * 100)}%`;
@@ -1154,45 +1155,120 @@
       else cfLabel.textContent = "מרכז";
     }
 
+    document.getElementById("btnAutoCrossfade").addEventListener("click", () => {
+      const slider = document.getElementById("mixerCrossfade");
+      const currentVal = Number(slider.value || 50);
+      const targetVal = currentVal < 50 ? 100 : 0;
+      const step = targetVal > currentVal ? 5 : -5;
+      let val = currentVal;
+      const timer = setInterval(() => {
+        val += step;
+        if ((step > 0 && val >= targetVal) || (step < 0 && val <= targetVal)) {
+          val = targetVal;
+          clearInterval(timer);
+        }
+        slider.value = String(val);
+        applyMixerLevels();
+      }, 45);
+    });
+
     document.getElementById("btnDeckAPlay").addEventListener("click", () => {
       ensureBroadcastMixerGraph();
       if (!deckAAudio.src) return;
       connectAudioElementToMix(deckAAudio);
-      if (deckAAudio.paused) {
-        deckAAudio.play().catch(() => {});
-        publishNowPlayingTrack(document.getElementById("deckATitle").textContent);
-      } else {
-        deckAAudio.pause();
-      }
+      if (deckAAudio.paused) deckAAudio.play().catch(() => {});
+      else deckAAudio.pause();
     });
     document.getElementById("btnDeckAStop").addEventListener("click", () => {
       deckAAudio.pause();
       deckAAudio.currentTime = 0;
-      if (deckBAudio.paused) publishNowPlayingTrack("");
+      if (deckBAudio.paused) publishNowPlayingMeta("", "לא ידוע", "לא ידוע");
     });
     document.getElementById("btnDeckBPlay").addEventListener("click", () => {
       ensureBroadcastMixerGraph();
       if (!deckBAudio.src) return;
       connectAudioElementToMix(deckBAudio);
-      if (deckBAudio.paused) {
-        deckBAudio.play().catch(() => {});
-        publishNowPlayingTrack(document.getElementById("deckBTitle").textContent);
-      } else {
-        deckBAudio.pause();
-      }
+      if (deckBAudio.paused) deckBAudio.play().catch(() => {});
+      else deckBAudio.pause();
     });
     document.getElementById("btnDeckBStop").addEventListener("click", () => {
       deckBAudio.pause();
       deckBAudio.currentTime = 0;
-      if (deckAAudio.paused) publishNowPlayingTrack("");
+      if (deckAAudio.paused) publishNowPlayingMeta("", "לא ידוע", "לא ידוע");
     });
     document.getElementById("deckAVol").addEventListener("input", applyMixerLevels);
     document.getElementById("deckBVol").addEventListener("input", applyMixerLevels);
     document.getElementById("mixerCrossfade").addEventListener("input", applyMixerLevels);
 
     document.getElementById("btnClearNowPlaying").addEventListener("click", () => {
-      document.getElementById("nowPlayingLabel").textContent = "בחר שיר או מעברון מתוך התיקייה להשמעה";
-      publishNowPlayingTrack("");
+      document.getElementById("nowPlayingLabel").textContent = "בחר קובץ מהתיקייה (או טען ל-Deck A / Deck B)";
+      publishNowPlayingMeta("", "לא ידוע", "לא ידוע");
+    });
+
+    // מערכת הקלטה וארכיון
+    function renderArchiveLists() {
+      const staffBox = document.getElementById("staffArchiveList");
+      const listenerBox = document.getElementById("listenerArchiveList");
+      if (!archiveRecordings.length) {
+        if (staffBox) staffBox.textContent = "אין הקלטות עדיין.";
+        if (listenerBox) listenerBox.textContent = "אין הקלטות שמורות כרגע. כשצוות האולפן מקליט שידור, ההקלטות יופיעו כאן להאזנה.";
+        return;
+      }
+      const html = archiveRecordings
+        .map(
+          (rec) => `
+          <div class="item-row">
+            <span>🎙️ <strong>${escapeHtml(rec.title)}</strong> <span class="muted">(${escapeHtml(rec.dateStr)})</span></span>
+            <audio controls src="${escapeAttr(rec.url)}" style="height:36px; max-width:280px;"></audio>
+          </div>
+        `
+        )
+        .join("");
+      if (staffBox) staffBox.innerHTML = html;
+      if (listenerBox) listenerBox.innerHTML = html;
+    }
+
+    document.getElementById("btnStartRecording").addEventListener("click", () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        alert("ההקלטה כבר פעילה");
+        return;
+      }
+      ensureBroadcastMixerGraph();
+      const streamToRec = getOutgoingBroadcastStream();
+      if (!streamToRec) {
+        alert("הפעל קודם מיקרופון או נגן שיר במיקסר כדי להקליט");
+        return;
+      }
+      try {
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(streamToRec);
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: "audio/webm" });
+          const url = URL.createObjectURL(blob);
+          const customTitle = document.getElementById("recordingTitleInput").value.trim();
+          const title = customTitle || `הקלטת שידור #${archiveRecordings.length + 1}`;
+          const dateStr = new Date().toLocaleString("he-IL");
+          archiveRecordings.unshift({ id: `rec_${Date.now()}`, title, dateStr, url });
+          document.getElementById("recordingTitleInput").value = "";
+          document.getElementById("recordingStatusText").textContent = `ההקלטה "${title}" נשמרה בארכיון!`;
+          renderArchiveLists();
+        };
+        mediaRecorder.start();
+        document.getElementById("recordingStatusText").textContent = "מקליט שידור עכשיו...";
+        document.getElementById("recordingStatusText").style.color = "#fca5a5";
+      } catch (_) {
+        alert("הדפדפן לא תומך בהקלטת זרם זה");
+      }
+    });
+
+    document.getElementById("btnStopRecording").addEventListener("click", () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        document.getElementById("recordingStatusText").style.color = "#86efac";
+      }
     });
 
     socket.on("connect", () => {
@@ -1201,6 +1277,10 @@
       el.className = "badge b-live";
       if (currentUser) {
         socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode: myMode });
+      }
+      if (!document.getElementById("listenerScreen").classList.contains("hidden")) {
+        const name = document.getElementById("listenerName").value.trim() || "מאזין";
+        socket.emit("listener_join", { name });
       }
     });
 
@@ -1214,6 +1294,7 @@
       myMode = mode;
       renderModeBadge();
       applyBroadcastAudioRules();
+      applyMixerLevels();
       if (reason) alert(reason);
     });
 
@@ -1225,17 +1306,21 @@
       }
     });
 
-    socket.on("now_playing_track", ({ trackName }) => {
-      const tEl = document.getElementById("listenerNowPlaying");
-      if (!tEl) return;
-      const clean = String(trackName || "").trim();
-      tEl.textContent = clean ? `שיר מתנגן כרגע: ${clean}` : "שיר מתנגן כרגע: אין שיר פעיל";
+    socket.on("now_playing_track", ({ trackName, artist, album }) => {
+      updateListenerTrackDisplay(trackName || "", artist || "לא ידוע", album || "לא ידוע");
     });
 
     socket.on("system_state", (st) => {
       latestState = st;
       if (Array.isArray(st.schedules)) {
         cachedSchedules = st.schedules;
+      }
+      const vBadge = document.getElementById("videoStatusBadge");
+      if (vBadge) {
+        vBadge.textContent = st.studioVideoActive
+          ? `וידאו אולפן: ${st.studioVideoMode === "screen" ? "שיתוף מסך" : "מצלמה"}`
+          : "וידאו אולפן: כבוי";
+        vBadge.className = st.studioVideoActive ? "badge b-live" : "badge b-off";
       }
       renderBroadcastBanner(st.isBroadcastStopped);
       renderQuotas(st);
@@ -1245,6 +1330,7 @@
       renderAllScheduleViews();
       updateListenerLiveInfo(st);
       applyBroadcastAudioRules();
+      applyMixerLevels();
     });
 
     socket.on("broadcaster_stream_available", ({ broadcasterSocketId }) => {
@@ -1256,8 +1342,9 @@
       appendChat("listenerChatBox", msg);
     });
 
-    socket.on("call_connected_to_producer", ({ lineId }) => {
-      document.getElementById("listenerCallStatus").textContent = `מחובר לקו ${lineId} – בשיחת סינון עם מפיק`;
+    socket.on("call_connected_to_producer", ({ lineId, stage }) => {
+      const stageTxt = stage === "green_room" ? "בחדר הירוק (הכנה לפני שידור)" : "בשיחת סינון עם מפיק";
+      document.getElementById("listenerCallStatus").textContent = `מחובר לקו ${lineId} – ${stageTxt}`;
     });
 
     socket.on("call_transferred_to_broadcaster", ({ lineId }) => {
@@ -1308,7 +1395,7 @@
         myMode = desiredMode;
         showStaffScreen();
         renderAllScheduleViews();
-        renderDesktopView();
+        renderArchiveLists();
         applyMixerLevels();
         socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode });
         loadDriveTree();
@@ -1338,8 +1425,8 @@
       document.getElementById("studioMediaSection").classList.toggle("hidden", isProducer);
       document.getElementById("waitingQueueBox").classList.toggle("hidden", isBroadcaster);
       document.getElementById("callLinesTitle").textContent = isBroadcaster
-        ? "קווי שיחה שהועברו לשידור"
-        : "קווי שיחה 1–4 ותור מאזינים";
+        ? "קווי שיחה שהועברו לשידור (1–6)"
+        : "קווי שיחה 1–6, חדר ירוק ותור מאזינים";
       document.getElementById("screensSection").classList.toggle("hidden", isBroadcaster);
     }
 
@@ -1379,8 +1466,10 @@
     }
 
     function renderQuotas(st) {
+      const listenersCount = Number(st.liveListeners || 0);
+      const peakCount = Number(st.peakListeners || listenersCount);
       document.getElementById("quotaSummary").textContent =
-        `מפיקים משדרים: ${st.liveProducers} | שדרנים משדרים: ${st.liveBroadcasters}`;
+        `מאזינים מחוברים: ${listenersCount} (שיא: ${peakCount}) | מפיקים משדרים: ${st.liveProducers} | שדרנים משדרים: ${st.liveBroadcasters}`;
     }
 
     document.getElementById("btnToggleMyMode").addEventListener("click", () => {
@@ -1394,7 +1483,10 @@
       socket.emit("update_screen_state", { allowProducerControl: e.target.checked });
     });
 
-    document.getElementById("btnLogout").addEventListener("click", () => location.reload());
+    document.getElementById("btnLogout").addEventListener("click", () => {
+      stopStudioVideo(true);
+      location.reload();
+    });
 
     document.getElementById("btnStartMic").addEventListener("click", async () => {
       try {
@@ -1412,9 +1504,10 @@
         updateSelfMonitor();
         micEnabled = true;
         applyBroadcastAudioRules();
+        applyMixerLevels();
         syncOutgoingStreamToAllPeers();
         socket.emit("broadcaster_live_ready", { username: currentUser.username });
-        document.getElementById("micStatusText").textContent = "מיקרופון ושידור פעילים (כולל מוזיקה מחוברת)";
+        document.getElementById("micStatusText").textContent = "מיקרופון ושידור פעילים (כולל מוזיקה מחוברת מהדרייב ומהמיקסר)";
       } catch (_) {
         alert("שגיאה בהפעלת מיקרופון – בדוק הרשאות בדפדפן וחיבור HTTPS");
       }
@@ -1423,6 +1516,7 @@
     document.getElementById("btnToggleMicMute").addEventListener("click", () => {
       micEnabled = !micEnabled;
       applyBroadcastAudioRules();
+      applyMixerLevels();
       document.getElementById("micStatusText").textContent = micEnabled ? "מיקרופון פעיל" : "מיקרופון מושתק";
     });
 
@@ -1467,35 +1561,37 @@
     }
 
     function attachRemoteStreamToStudioMix(remoteSocketId, stream) {
-      if (!stream || !stream.getAudioTracks().length) return;
+      if (!stream) return;
       ensureBroadcastMixerGraph();
 
-      let audioEl = remoteCallerAudios.get(remoteSocketId);
-      if (!audioEl) {
-        audioEl = document.createElement("audio");
-        audioEl.autoplay = true;
-        audioEl.playsInline = true;
-        audioEl.muted = false;
-        audioEl.volume = 1;
-        document.body.appendChild(audioEl);
-        remoteCallerAudios.set(remoteSocketId, audioEl);
-      }
-      audioEl.srcObject = stream;
-      audioEl.play().catch(() => {});
-
-      if (mixAudioCtx && mixDestNode) {
-        if (mixAudioCtx.state === "suspended") {
-          mixAudioCtx.resume().catch(() => {});
+      if (stream.getAudioTracks().length > 0) {
+        let audioEl = remoteCallerAudios.get(remoteSocketId);
+        if (!audioEl) {
+          audioEl = document.createElement("audio");
+          audioEl.autoplay = true;
+          audioEl.playsInline = true;
+          audioEl.muted = false;
+          audioEl.volume = 1;
+          document.body.appendChild(audioEl);
+          remoteCallerAudios.set(remoteSocketId, audioEl);
         }
-        try {
-          const src = mixAudioCtx.createMediaStreamSource(stream);
-          src.connect(mixDestNode);
-          syncOutgoingStreamToAllPeers();
-        } catch (_) {}
+        audioEl.srcObject = stream;
+        audioEl.play().catch(() => {});
+
+        if (mixAudioCtx && mixDestNode) {
+          if (mixAudioCtx.state === "suspended") {
+            mixAudioCtx.resume().catch(() => {});
+          }
+          try {
+            const src = mixAudioCtx.createMediaStreamSource(stream);
+            src.connect(mixDestNode);
+            syncOutgoingStreamToAllPeers();
+          } catch (_) {}
+        }
       }
     }
 
-    async function openCallPeerConnection(targetSocketId) {
+    async function openCallPeerConnection(targetSocketId, includeVideo = false) {
       if (!targetSocketId) return;
       const prevPc = peerConnections.get(targetSocketId);
       if (prevPc) {
@@ -1511,12 +1607,25 @@
       }
 
       pc.ontrack = (e) => {
-        const audioEl = document.getElementById("remoteBroadcastAudio");
-        if (audioEl && e.streams && e.streams[0]) {
-          audioEl.srcObject = e.streams[0];
-          audioEl.muted = false;
-          audioEl.volume = 1;
-          audioEl.play().catch(() => {});
+        if (!e.streams || !e.streams[0]) return;
+        const stream = e.streams[0];
+        if (e.track && e.track.kind === "video") {
+          const vid = document.getElementById("listenerStudioVideo");
+          const ph = document.getElementById("listenerVideoPlaceholder");
+          if (vid) {
+            vid.srcObject = stream;
+            vid.classList.remove("hidden");
+            vid.play().catch(() => {});
+          }
+          if (ph) ph.classList.add("hidden");
+        } else {
+          const audioEl = document.getElementById("remoteBroadcastAudio");
+          if (audioEl) {
+            audioEl.srcObject = stream;
+            audioEl.muted = false;
+            audioEl.volume = 1;
+            audioEl.play().catch(() => {});
+          }
         }
       };
 
@@ -1530,7 +1639,10 @@
         }
       };
 
-      const offer = await pc.createOffer({ offerToReceiveAudio: true });
+      const offer = await pc.createOffer({
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: Boolean(includeVideo || (latestState && latestState.studioVideoActive))
+      });
       await pc.setLocalDescription(offer);
       socket.emit("webrtc_signal", {
         toSocketId: targetSocketId,
@@ -1559,7 +1671,7 @@
             : null);
 
         if (peerConnections.size === 0 && target) {
-          await openCallPeerConnection(target);
+          await openCallPeerConnection(target, Boolean(latestState && latestState.studioVideoActive));
         } else {
           peerConnections.forEach((pc) => {
             const alreadyHasAudio = pc.getSenders().some((s) => s.track && s.track.kind === "audio");
@@ -1615,7 +1727,7 @@
         return;
       }
 
-      await openCallPeerConnection(target);
+      await openCallPeerConnection(target, Boolean(latestState && latestState.studioVideoActive));
     });
 
     socket.on("webrtc_signal", async ({ fromSocketId, data, context }) => {
@@ -1628,7 +1740,7 @@
 
         const outStream = getOutgoingBroadcastStream();
         if (outStream) {
-          outStream.getAudioTracks().forEach((t) => pc.addTrack(t, outStream));
+          outStream.getTracks().forEach((t) => pc.addTrack(t, outStream));
           applyBroadcastAudioRules();
         }
         if (listenerCallMicStream) {
@@ -1683,7 +1795,7 @@
       const rawFiles = raw.files || raw.audioFiles || raw.items || [];
 
       const subfolders = Array.isArray(rawSubs)
-        ? rawSubs.map((s, idx) => normalizeFolderNode(s, `${id}_sub_${idx}`, `תת-תיקייה ${idx + 1}`)).filter(Boolean)
+        ? rawSubs.map((s, idx) => normalizeFolderNode(s, `${id}_sub_${idx}`, `תיקייה ${idx + 1}`)).filter(Boolean)
         : [];
 
       const files = Array.isArray(rawFiles)
@@ -1692,9 +1804,16 @@
             const fname = String(f.name || f.title || `קובץ ${idx + 1}`);
             const extractedId = extractDriveFileId(f.streamUrl || f.url || f.downloadUrl || f.id || "");
             const streamUrl = extractedId
-              ? `https://drive.google.com/file/d/${encodeURIComponent(extractedId)}/preview`
+              ? getDriveProxyStreamUrl(extractedId)
               : (f.streamUrl || f.url || f.downloadUrl || "");
-            return { id: fid, driveFileId: extractedId, name: fname, streamUrl };
+            return {
+              id: fid,
+              driveFileId: extractedId,
+              name: fname,
+              artist: String(f.artist || "").trim() || "לא ידוע",
+              album: String(f.album || "").trim() || "לא ידוע",
+              streamUrl
+            };
           })
         : [];
 
@@ -1711,10 +1830,26 @@
       return true;
     }
 
-    function indexTreeNodes(node) {
-      if (!node || !isAllowedFolderForUser(node)) return;
-      treeNodesById.set(node.id, node);
-      (node.subfolders || []).filter(isAllowedFolderForUser).forEach(indexTreeNodes);
+    function collectFlatFolders(node, labelPrefix = "") {
+      if (!node || !node.id || !isAllowedFolderForUser(node)) return;
+      const label = labelPrefix ? `${labelPrefix} / ${node.name}` : node.name;
+      flatFoldersById.set(node.id, { id: node.id, name: node.name, label });
+      (node.subfolders || []).filter(isAllowedFolderForUser).forEach((sub) => {
+        collectFlatFolders(sub, label);
+      });
+    }
+
+    function populateUploadFolderSelect() {
+      const sel = document.getElementById("uploadTargetFolderSelect");
+      if (!sel) return;
+      const items = Array.from(flatFoldersById.values());
+      const preferredId = (activeFolderNode && activeFolderNode.id) || (items[0] && items[0].id) || "";
+      sel.innerHTML = items
+        .map((f) => `<option value="${escapeAttr(f.id)}">${escapeHtml(f.label)}</option>`)
+        .join("");
+      if (preferredId && flatFoldersById.has(preferredId)) {
+        sel.value = preferredId;
+      }
     }
 
     async function loadDriveTree() {
@@ -1735,124 +1870,35 @@
         const pers = rawPers && isAllowedFolderForUser(rawPers) ? rawPers : null;
 
         driveRootData = { publicFolder: pub, personalFolder: pers };
-        treeNodesById.clear();
-        if (pers) indexTreeNodes(pers);
-        if (pub) indexTreeNodes(pub);
-
-        if (pers) expandedFolderIds.add(pers.id);
-        if (pub) expandedFolderIds.add(pub.id);
+        flatFoldersById.clear();
+        if (pers) collectFlatFolders(pers, "אישי");
+        if (pub) collectFlatFolders(pub, "ציבורי");
 
         folderStack = [];
         activeFolderNode = pers || pub || null;
+        currentAutoDjIndex = -1;
         renderCurrentFolder();
-        renderDriveStructureTree();
+        populateUploadFolderSelect();
       } catch (_) {
         document.getElementById("driveBrowserList").textContent = "שגיאה בטעינת תיקיות מהדרייב";
       }
     }
 
-    function toggleExpandFolder(folderId) {
-      if (!folderId) return;
-      if (expandedFolderIds.has(folderId)) {
-        expandedFolderIds.delete(folderId);
-      } else {
-        expandedFolderIds.add(folderId);
-      }
-      renderDriveStructureTree();
-    }
-
-    function enterFolderById(folderId) {
-      const target = treeNodesById.get(folderId);
-      if (!target || !isAllowedFolderForUser(target)) return;
-      expandedFolderIds.add(target.id);
-      if (activeFolderNode && activeFolderNode.id !== target.id) {
-        folderStack.push(activeFolderNode);
-      }
-      activeFolderNode = target;
-      renderCurrentFolder();
-      renderDriveStructureTree();
-    }
-
-    function renderDriveStructureTree() {
-      const container = document.getElementById("driveStructureTree");
-      if (!container) return;
-
-      const seenFolderIds = new Set();
-      const parts = [];
-
-      if (driveRootData.personalFolder && isAllowedFolderForUser(driveRootData.personalFolder) && !seenFolderIds.has(driveRootData.personalFolder.id)) {
-        parts.push(buildFolderStructureHtml(driveRootData.personalFolder, 0, seenFolderIds));
-      }
-      if (driveRootData.publicFolder && isAllowedFolderForUser(driveRootData.publicFolder) && !seenFolderIds.has(driveRootData.publicFolder.id)) {
-        parts.push(buildFolderStructureHtml(driveRootData.publicFolder, 0, seenFolderIds));
-      }
-
-      container.innerHTML = parts.length ? parts.join("") : "אין תיקיות להצגה למשתמש זה";
-    }
-
-    function buildFolderStructureHtml(node, depth, seenFolderIds) {
-      if (!node || !node.id || !isAllowedFolderForUser(node) || seenFolderIds.has(node.id)) return "";
-      seenFolderIds.add(node.id);
-
-      const indentPx = depth * 18;
-      const subs = (Array.isArray(node.subfolders) ? node.subfolders : []).filter(isAllowedFolderForUser);
-      const files = Array.isArray(node.files) ? node.files : [];
-      const isExpanded = expandedFolderIds.has(node.id);
-      const isSelected = activeFolderNode && activeFolderNode.id === node.id;
-
-      const innerHtml = isExpanded
-        ? `
-          <div style="margin-right:14px; border-right:1px dashed var(--border); padding-right:8px;">
-            ${subs.map((sub) => buildFolderStructureHtml(sub, depth + 1, seenFolderIds)).join("")}
-            ${files
-              .map(
-                (f) => `
-                  <div class="tree-file-row">
-                    <span>🎵 ${escapeHtml(f.name)}</span>
-                    <button class="ok small" onclick="playAudioItem('${escapeAttr(f.streamUrl)}', '${escapeAttr(f.id)}', '${escapeAttr(f.name)}')">נגן</button>
-                  </div>
-                `
-              )
-              .join("")}
-            ${!subs.length && !files.length ? `<div class="muted" style="padding:3px 6px;">אין תת-תיקיות או קבצים בתיקייה זו</div>` : ""}
-          </div>
-        `
-        : "";
-
-      return `
-        <div style="margin-right:${indentPx}px; padding:2px 0;">
-          <div class="tree-folder-header" style="${isSelected ? "border:1px solid var(--accent);" : ""}">
-            <span>
-              <strong>${isExpanded ? "📂" : "📁"} ${escapeHtml(node.name)}</strong>
-              <span class="muted">(${subs.length} תיקיות, ${files.length} קבצים)</span>
-            </span>
-            <div class="row">
-              <button class="secondary small" onclick="toggleExpandFolder('${escapeAttr(node.id)}')">
-                ${isExpanded ? "סגור עץ" : "הצג תוכן"}
-              </button>
-              <button class="small" onclick="enterFolderById('${escapeAttr(node.id)}')">היכנס לתיקייה</button>
-            </div>
-          </div>
-          ${innerHtml}
-        </div>
-      `;
-    }
-
     function openFolder(node) {
       if (!node || !isAllowedFolderForUser(node)) return;
-      expandedFolderIds.add(node.id);
       if (activeFolderNode && activeFolderNode.id !== node.id) folderStack.push(activeFolderNode);
       activeFolderNode = node;
+      currentAutoDjIndex = -1;
       renderCurrentFolder();
-      renderDriveStructureTree();
+      populateUploadFolderSelect();
     }
 
     function selectRootFolder(kind) {
       folderStack = [];
       activeFolderNode = kind === "personal" ? driveRootData.personalFolder : driveRootData.publicFolder;
-      if (activeFolderNode) expandedFolderIds.add(activeFolderNode.id);
+      currentAutoDjIndex = -1;
       renderCurrentFolder();
-      renderDriveStructureTree();
+      populateUploadFolderSelect();
     }
 
     function renderCurrentFolder() {
@@ -1886,10 +1932,19 @@
       const files = activeFolderNode.files || [];
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
+        const artistTxt = f.artist || "לא ידוע";
+        const albumTxt = f.album || "לא ידוע";
         html += `
           <div class="item-row">
-            <span>🎵 ${escapeHtml(f.name)}</span>
-            <button class="ok" onclick="playDriveFileByIndex(${i})">נגן</button>
+            <span>
+              🎵 <strong>${escapeHtml(f.name)}</strong>
+              <span class="muted"> | זמר: ${escapeHtml(artistTxt)} | אלבום: ${escapeHtml(albumTxt)}</span>
+            </span>
+            <div class="row">
+              <button class="ok small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}', ${i})">טען ל-A</button>
+              <button class="warn small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'B', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}', ${i})">טען ל-B</button>
+              <button class="secondary small" onclick="playDriveFileByIndex(${i})">נגן בנגן</button>
+            </div>
           </div>
         `;
       }
@@ -1906,56 +1961,112 @@
       if (found) openFolder(found);
     }
 
-    function playAudioItem(streamUrl, fileId, fileName) {
+    function playAudioItem(streamUrl, fileId, fileName, artist = "לא ידוע", album = "לא ידוע") {
       ensureBroadcastMixerGraph();
       const iframeEl = document.getElementById("driveEmbedPlayer");
       const audioEl = document.getElementById("driveAudioPlayer");
       const hintEl = document.getElementById("drivePlayerHint");
-      document.getElementById("nowPlayingLabel").textContent = `מנגן כעת: ${fileName}`;
-      publishNowPlayingTrack(fileName);
+      const cleanArtist = String(artist || "").trim() || "לא ידוע";
+      const cleanAlbum = String(album || "").trim() || "לא ידוע";
 
-      const extractedId = extractDriveFileId(streamUrl || fileId || "");
+      document.getElementById("nowPlayingLabel").textContent =
+        `מנגן כעת: ${fileName} (זמר: ${cleanArtist}, אלבום: ${cleanAlbum})`;
+      publishNowPlayingMeta(fileName, cleanArtist, cleanAlbum);
 
-      if (extractedId) {
-        if (audioEl) {
-          audioEl.pause();
-          audioEl.removeAttribute("src");
-          audioEl.classList.add("hidden");
-        }
-        if (iframeEl) {
-          iframeEl.classList.remove("hidden");
-          iframeEl.src = `https://drive.google.com/file/d/${encodeURIComponent(extractedId)}/preview`;
-        }
-        if (hintEl) {
-          hintEl.textContent = "נגן Google Drive המובנה נפתח בגודל מוגדל. שם השיר עודכן גם אצל המאזינים.";
-        }
-        return;
-      }
+      const extractedId = extractDriveFileId(fileId || streamUrl || "");
+      const directUrl = extractedId ? getDriveProxyStreamUrl(extractedId) : streamUrl;
 
       if (iframeEl) {
         iframeEl.src = "";
         iframeEl.classList.add("hidden");
       }
-      if (audioEl && streamUrl) {
+      if (audioEl && directUrl) {
         audioEl.classList.remove("hidden");
-        audioEl.src = streamUrl;
+        audioEl.crossOrigin = "anonymous";
+        audioEl.src = directUrl;
         audioEl.muted = Boolean(latestState && latestState.isBroadcastStopped);
-        if (isSameOriginUrl(streamUrl)) {
-          connectAudioElementToMix(audioEl);
-        }
+        connectAudioElementToMix(audioEl);
         audioEl.play().catch(() => {});
       }
       if (hintEl) {
-        hintEl.textContent = "השמעה מקומית פעילה בנגן.";
+        hintEl.textContent = "השיר מוזרם דרך השרת ומחובר למיקסר השידור ולמאזינים.";
       }
       syncOutgoingStreamToAllPeers();
     }
 
     function playDriveFileByIndex(idx) {
       if (!activeFolderNode || !activeFolderNode.files || !activeFolderNode.files[idx]) return;
+      currentAutoDjIndex = idx;
       const f = activeFolderNode.files[idx];
-      playAudioItem(f.streamUrl, f.driveFileId || f.id, f.name);
+      playAudioItem(f.streamUrl, f.driveFileId || f.id, f.name, f.artist || "לא ידוע", f.album || "לא ידוע");
     }
+
+    document.getElementById("btnUploadSharedToDrive").addEventListener("click", async () => {
+      const fileInput = document.getElementById("driveUploadFileInput");
+      const folderSelect = document.getElementById("uploadTargetFolderSelect");
+      const artistInput = document.getElementById("trackArtistInput");
+      const albumInput = document.getElementById("trackAlbumInput");
+      const statusEl = document.getElementById("driveUploadStatus");
+
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        alert("בחר קובץ שמע מהמכשיר קודם");
+        return;
+      }
+      const folderId = folderSelect.value || (activeFolderNode && activeFolderNode.id) || "";
+      if (!folderId) {
+        alert("לא נבחרה תיקייה בדרייב");
+        return;
+      }
+
+      const artist = artistInput.value.trim() || "לא ידוע";
+      const album = albumInput.value.trim() || "לא ידוע";
+
+      statusEl.textContent = "מעלה קובץ ומשתף בדרייב...";
+      statusEl.style.color = "#38bdf8";
+
+      try {
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const resStr = String(reader.result || "");
+            const commaIdx = resStr.indexOf(",");
+            resolve(commaIdx >= 0 ? resStr.slice(commaIdx + 1) : resStr);
+          };
+          reader.onerror = () => reject(new Error("קריאת הקובץ נכשלה"));
+          reader.readAsDataURL(file);
+        });
+
+        const res = await fetch(`${SERVER_URL}/api/drive/upload`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            folderId,
+            fileName: file.name,
+            mimeType: file.type || "audio/mpeg",
+            base64,
+            artist,
+            album
+          })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          statusEl.textContent = data.error || "שגיאה בהעלאה לדרייב";
+          statusEl.style.color = "#fca5a5";
+          return;
+        }
+
+        statusEl.textContent = `נשמר ושותף בדרייב בהצלחה! (זמר: ${artist} | אלבום: ${album})`;
+        statusEl.style.color = "#86efac";
+        fileInput.value = "";
+        artistInput.value = "";
+        albumInput.value = "";
+        await loadDriveTree();
+      } catch (err) {
+        statusEl.textContent = err && err.message ? err.message : "שגיאה בהעלאה לדרייב";
+        statusEl.style.color = "#fca5a5";
+      }
+    });
 
     document.getElementById("btnGoPublicRoot").addEventListener("click", () => selectRootFolder("public"));
     document.getElementById("btnGoPersonalRoot").addEventListener("click", () => selectRootFolder("personal"));
@@ -1963,8 +2074,9 @@
     document.getElementById("btnFolderBack").addEventListener("click", () => {
       if (folderStack.length > 0) {
         activeFolderNode = folderStack.pop();
+        currentAutoDjIndex = -1;
         renderCurrentFolder();
-        renderDriveStructureTree();
+        populateUploadFolderSelect();
       }
     });
 
@@ -1985,7 +2097,6 @@
       }
     });
 
-    // --- ניהול לוח שידורים לפי שעות (נשמר בשיטס) ---
     document.getElementById("btnAddScheduleSlot").addEventListener("click", async () => {
       const day = document.getElementById("slotDay").value;
       const startTime = document.getElementById("slotStartTime").value;
@@ -2030,10 +2141,7 @@
       const res = await fetch(`${SERVER_URL}/api/schedules/delete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requester: currentUser.username,
-          slotId
-        })
+        body: JSON.stringify({ requester: currentUser.username, slotId })
       });
       const data = await res.json();
       if (data.success) {
@@ -2158,19 +2266,20 @@
       box.innerHTML = waiting.map((c) => `
         <div class="row" style="margin-bottom:6px;">
           <span><strong>${escapeHtml(c.name)}</strong> – ${escapeHtml(c.topic)}</span>
-          <button class="ok" onclick="answerCallerOnFirstFreeLine('${escapeAttr(c.socketId)}')">ענה לקו פנוי</button>
+          <button class="warn small" onclick="answerCallerOnFirstFreeLine('${escapeAttr(c.socketId)}', true)">לחדר ירוק</button>
+          <button class="ok small" onclick="answerCallerOnFirstFreeLine('${escapeAttr(c.socketId)}', false)">ענה לסינון</button>
         </div>
       `).join("");
     }
 
-    function answerCallerOnFirstFreeLine(callerSocketId) {
+    function answerCallerOnFirstFreeLine(callerSocketId, greenRoomOnly = false) {
       if (!latestState || !latestState.lines) return;
       const freeLine = Object.values(latestState.lines).find((l) => l.status === "free");
       if (!freeLine) {
-        alert("כל הקווים 1–4 תפוסים");
+        alert("כל הקווים 1–6 תפוסים");
         return;
       }
-      socket.emit("producer_answer_line", { lineId: freeLine.id, callerSocketId });
+      socket.emit("producer_answer_line", { lineId: freeLine.id, callerSocketId, greenRoomOnly });
     }
 
     function renderLines(lines) {
@@ -2184,10 +2293,8 @@
       const canHearScreening = role === "main_admin";
 
       const visibleLines = isBroadcaster
-        ? [1, 2, 3, 4]
-            .map((id) => lines[id])
-            .filter((l) => l && l.status === "with_broadcaster")
-        : [1, 2, 3, 4].map((id) => lines[id] || { id, status: "free" });
+        ? LINE_NUMBERS.map((id) => lines[id]).filter((l) => l && l.status === "with_broadcaster")
+        : LINE_NUMBERS.map((id) => lines[id] || { id, status: "free" });
 
       if (!visibleLines.length) {
         grid.innerHTML = `<div class="muted">${isBroadcaster ? "אין כרגע מאזינים שהועברו אליך לשידור." : "אין קווים פעילים"}</div>`;
@@ -2197,7 +2304,9 @@
       for (const l of visibleLines) {
         const id = l.id;
         let statusText = "פנוי";
-        if (l.status === "screening_producer") {
+        if (l.status === "green_room") {
+          statusText = "חדר ירוק (הכנה)";
+        } else if (l.status === "screening_producer") {
           statusText = canHearScreening ? "שיחת סינון (מנהל ראשי מאזין / שדרן מושתק)" : "שיחת סינון עם מפיק";
         } else if (l.status === "with_broadcaster") {
           statusText = l.mutedForBroadcaster ? "בשידור (מושמע מושתק)" : "בשידור (פעיל)";
@@ -2207,18 +2316,19 @@
         if (l.status !== "free") {
           if (isBroadcaster) {
             buttonsHtml = `
-              <button class="secondary" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
+              <button class="secondary small" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
                 ${l.mutedForBroadcaster ? "פתח מאזין לשידור" : "השתק מאזין לשידור"}
               </button>
-              <button class="danger" onclick="hangupLine(${id})">נתק מאזין</button>
+              <button class="danger small" onclick="hangupLine(${id})">נתק מאזין</button>
             `;
           } else if (isProducer) {
             buttonsHtml = `
-              ${l.status === "screening_producer" ? `<button class="warn" onclick="transferLine(${id})">העבר לשדרן</button>` : `<span class="badge b-live">הועבר לשדרן</span>`}
-              <button class="secondary" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
+              ${l.status === "green_room" ? `<button class="secondary small" onclick="moveLineToScreening(${id})">העבר לסינון</button>` : ""}
+              ${l.status !== "with_broadcaster" ? `<button class="warn small" onclick="transferLine(${id})">העבר לשדרן</button>` : `<span class="badge b-live">הועבר לשדרן</span>`}
+              <button class="secondary small" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
                 ${l.mutedForBroadcaster ? "פתח מאזין לשדרן" : "השתק מאזין לשדרן"}
               </button>
-              <button class="danger" onclick="hangupLine(${id})">נתק קו</button>
+              <button class="danger small" onclick="hangupLine(${id})">נתק קו</button>
             `;
           }
         }
@@ -2236,6 +2346,7 @@
       }
     }
 
+    function moveLineToScreening(lineId) { socket.emit("producer_move_to_screening", { lineId }); }
     function transferLine(lineId) { socket.emit("producer_transfer_to_broadcaster", { lineId }); }
     function toggleLineMute(lineId, muted) { socket.emit("set_line_broadcaster_mute", { lineId, muted }); }
     function hangupLine(lineId) { socket.emit("hangup_line", { lineId }); }
@@ -2252,7 +2363,7 @@
         <div class="line-box" style="margin-bottom:8px;">
           <div><strong>${escapeHtml(u.username)}</strong> (${escapeHtml(ROLE_LABELS[u.role] || u.role)}) – ${u.mode === "LIVE" ? "משדר" : "לא משדר"}</div>
           <div class="muted">שליטת מפיק: ${u.canControlByProducer ? "מאושרת" : "כבויה"}</div>
-          ${(isProducer && u.canControlByProducer) ? `<button class="warn" onclick="remoteTriggerJingle('${escapeAttr(u.socketId)}')">שלוט מרחוק</button>` : ""}
+          ${(isProducer && u.canControlByProducer) ? `<button class="warn small" onclick="remoteTriggerJingle('${escapeAttr(u.socketId)}')">שלוט מרחוק</button>` : ""}
         </div>
       `).join("");
     }
@@ -2286,7 +2397,9 @@
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("staffScreen").classList.add("hidden");
       document.getElementById("listenerScreen").classList.remove("hidden");
+      socket.emit("listener_join", { name });
       renderAllScheduleViews();
+      renderArchiveLists();
       if (latestState) updateListenerLiveInfo(latestState);
     });
 
@@ -2299,7 +2412,7 @@
 
     document.getElementById("btnHangupListener").addEventListener("click", () => {
       if (latestState && latestState.lines) {
-        for (const id of [1, 2, 3, 4]) {
+        for (const id of LINE_NUMBERS) {
           if (latestState.lines[id] && latestState.lines[id].callerSocketId === socket.id) {
             socket.emit("hangup_line", { lineId: id });
           }
@@ -2310,8 +2423,15 @@
     });
 
     document.getElementById("btnExitListener").addEventListener("click", () => {
+      socket.emit("listener_leave");
       stopListenerCallMic();
       location.reload();
+    });
+
+    window.addEventListener("beforeunload", () => {
+      if (!document.getElementById("listenerScreen").classList.contains("hidden")) {
+        socket.emit("listener_leave");
+      }
     });
 
     document.getElementById("btnSendListenerChat").addEventListener("click", () => {
