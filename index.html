@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>רדיו שמעון - אולפן שידור, מיקסר, EQ, Soundboard, סקרים ותור שירים</title>
+  <title>רדיו שמעון - אולפן שידור, וידאו מפוצל, כיתובים חיים, מיקסר ותור שירים</title>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <style>
     :root {
@@ -46,9 +46,10 @@
     .b-live { background: rgba(34,197,94,.2); color: #86efac; border: 1px solid var(--ok); }
     .b-off { background: rgba(148,163,184,.15); color: var(--muted); border: 1px solid var(--border); }
     .b-stop { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid var(--danger); }
-    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
+    .container { max-width: 1380px; margin: 18px auto; padding: 0 16px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 8px; }
     .grid-6 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
     h2, h3 { margin: 0 0 12px 0; font-size: 18px; }
@@ -64,6 +65,14 @@
       background: var(--card-2);
       color: var(--text);
       width: 100%;
+      margin-bottom: 8px;
+    }
+    input[type="color"] {
+      width: 100%;
+      height: 36px;
+      padding: 2px;
+      background: var(--card-2);
+      cursor: pointer;
       margin-bottom: 8px;
     }
     input[type="range"] {
@@ -144,27 +153,10 @@
       background: var(--card);
       border: 1px solid var(--border);
     }
-    .drive-embed-frame {
-      width: 100%;
-      height: 155px;
-      min-height: 155px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: #020617;
-      display: block;
-    }
     .local-audio-player {
       width: 100%;
       height: 54px;
       min-height: 54px;
-      display: block;
-    }
-    .studio-video-frame {
-      width: 100%;
-      max-height: 300px;
-      border-radius: 10px;
-      background: #020617;
-      border: 1px solid var(--border);
       display: block;
     }
     .meter-track {
@@ -196,6 +188,86 @@
       height: 100%;
       background: var(--accent);
       transition: width 200ms ease;
+    }
+
+    /* במה / אזור וידאו (תצוגה רגילה או מפוצלת + שכבת כיתובים חיה) */
+    .video-stage {
+      position: relative;
+      width: 100%;
+      min-height: 280px;
+      max-height: 440px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+    .video-stage.split-mode {
+      grid-template-columns: 1fr 1fr;
+    }
+    .video-pane {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 280px;
+      background: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .video-stage.split-mode .video-pane:first-child {
+      border-left: 2px solid var(--accent);
+    }
+    .stage-media {
+      width: 100%;
+      height: 100%;
+      max-height: 440px;
+      object-fit: cover;
+      display: block;
+    }
+    .filter-grayscale { filter: grayscale(100%); }
+    .filter-contrast { filter: contrast(145%) saturate(120%); }
+    .filter-night { filter: brightness(78%) hue-rotate(190deg) saturate(135%); }
+    .mirrored { transform: scaleX(-1); }
+
+    .brb-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.94);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 15;
+      text-align: center;
+      padding: 16px;
+    }
+    .live-overlay-item {
+      position: absolute;
+      z-index: 20;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.3;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+      pointer-events: none;
+      max-width: 65%;
+      word-break: break-word;
+    }
+    .draft-overlay-marker {
+      position: absolute;
+      z-index: 25;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px dashed #38bdf8;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: grab;
+      user-select: none;
+      max-width: 60%;
     }
   </style>
 </head>
@@ -232,7 +304,7 @@
 
       <div class="card">
         <h2>כניסת מאזין לאתר</h2>
-        <p class="muted">האזנה או צפייה באולפן החי, הצבעה בסקרים חיים, האזנה להקלטות שמורות, לוח תוכניות ובקשת עלייה לשידור.</p>
+        <p class="muted">האזנה או צפייה באולפן החי (תצוגה רגילה או מפוצלת, סרטונים וכיתובים חיים), הצבעה בסקרים, האזנה להקלטות ובקשת עלייה לשידור.</p>
         <label class="muted">השם שלך</label>
         <input id="listenerName" type="text" placeholder="לדוגמה: דני" />
         <label class="muted">נושא השיחה</label>
@@ -257,13 +329,35 @@
             <div id="listenerLastFx" style="margin-top:4px; color:#fde68a; font-size:13px;"></div>
           </div>
 
+          <!-- במה / וידאו מאזין (רגיל / מפוצל / סרטון מדרייב + שכבת כיתובים חיה) -->
           <div class="line-box" style="margin-top:10px;">
-            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
-              <strong>וידאו / מסך אולפן</strong>
-              <button id="btnToggleListenerVideo" class="secondary small">הסתר / הצג וידאו</button>
+            <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+              <strong>במת וידאו ושידור למאזין</strong>
+              <div class="row">
+                <select id="listenerViewMode" style="width:auto; margin:0; padding:4px 8px; font-size:12px;">
+                  <option value="auto">מצב אוטומטי / מפוצל לפי אולפן</option>
+                  <option value="compact">תמונה מוקטנת (חיסכון בנתונים)</option>
+                  <option value="audio_only">אודיו בלבד (הסתר וידאו)</option>
+                </select>
+              </div>
             </div>
-            <video id="listenerStudioVideo" autoplay playsinline controls class="studio-video-frame hidden"></video>
-            <div id="listenerVideoPlaceholder" class="muted">אין שידור וידאו פעיל מהאולפן כרגע (אודיו בלבד).</div>
+
+            <div id="listenerVideoStage" class="video-stage">
+              <div id="listenerBrbOverlay" class="brb-screen hidden">
+                <div style="font-size:24px; font-weight:800; color:#38bdf8;">⏸ תכף נשוב</div>
+                <div class="muted" style="margin-top:6px;">האולפן בהכנות לשידור — נשארים מחוברים</div>
+              </div>
+              <div id="listenerLiveOverlaysLayer"></div>
+
+              <div id="listenerStudioPane" class="video-pane">
+                <video id="listenerStudioVideo" autoplay playsinline controls class="stage-media hidden"></video>
+                <div id="listenerVideoPlaceholder" class="muted">אין שידור וידאו/סרטון פעיל כרגע (אודיו בלבד).</div>
+              </div>
+
+              <div id="listenerClipPane" class="video-pane hidden">
+                <video id="listenerClipVideo" autoplay playsinline controls class="stage-media"></video>
+              </div>
+            </div>
           </div>
 
           <div style="margin-top:10px;">
@@ -296,7 +390,7 @@
         </div>
       </div>
 
-      <!-- ארכיון הקלטות למאזינים (כולל הקלטות שמורות ב-Drive) -->
+      <!-- ארכיון הקלטות למאזינים -->
       <div class="card">
         <h2>הקלטות ושידורים שמורים (באולפן וב-Google Drive)</h2>
         <div id="listenerArchiveList" class="muted">אין הקלטות שמורות כרגע.</div>
@@ -351,27 +445,18 @@
           <div id="myScheduleSlotsList" class="muted">לא הוגדרו לך שעות שידור כרגע</div>
         </div>
 
-        <!-- תצוגת וידאו/מסך אולפן + מד עוצמה + הקלטה + שמירה לדרייב -->
-        <div class="grid-2" style="margin-top:12px; margin-bottom:8px;">
-          <div class="line-box">
-            <h3>תצוגת אולפן (מצלמה / מסך)</h3>
-            <video id="staffStudioPreview" autoplay playsinline muted class="studio-video-frame"></video>
-            <div class="meter-track"><div id="masterLevelBar" class="meter-fill"></div></div>
-            <div class="muted" style="margin-top:4px;">מד עוצמת שידור חי (מיקרופון + מיקסר + Soundboard)</div>
+        <!-- הקלטת שידור + שמירה קבועה ל-Drive -->
+        <div class="line-box" style="margin-top:12px;">
+          <h3>הקלטת שידור, שמירה קבועה ל-Drive וארכיון</h3>
+          <input id="recordingTitleInput" type="text" placeholder="שם להקלטה (לדוגמה: תוכנית ערב - מוצאי שבת)" />
+          <div class="row">
+            <button id="btnStartRecording" class="danger">התחל הקלטה</button>
+            <button id="btnStopRecording" class="secondary">סיים הקלטה</button>
+            <button id="btnSaveRecordingToDrive" class="ok">שמור הקלטה ל-Google Drive</button>
+            <button id="btnRefreshRecordings" class="secondary small">רענן הקלטות דרייב</button>
           </div>
-
-          <div class="line-box">
-            <h3>הקלטת שידור, שמירה קבועה ל-Drive וארכיון</h3>
-            <input id="recordingTitleInput" type="text" placeholder="שם להקלטה (לדוגמה: תוכנית ערב - מוצאי שבת)" />
-            <div class="row">
-              <button id="btnStartRecording" class="danger">התחל הקלטה</button>
-              <button id="btnStopRecording" class="secondary">סיים הקלטה</button>
-              <button id="btnSaveRecordingToDrive" class="ok">שמור הקלטה ל-Google Drive</button>
-              <button id="btnRefreshRecordings" class="secondary small">רענן הקלטות דרייב</button>
-            </div>
-            <div id="recordingStatusText" class="muted" style="margin-top:6px;">מצב הקלטה: כבוי</div>
-            <div id="staffArchiveList" style="margin-top:8px;" class="muted">אין הקלטות עדיין.</div>
-          </div>
+          <div id="recordingStatusText" class="muted" style="margin-top:6px;">מצב הקלטה: כבוי</div>
+          <div id="staffArchiveList" style="margin-top:8px;" class="muted">אין הקלטות עדיין.</div>
         </div>
 
         <!-- Soundboard + EQ 3 ערוצים + Echo למיקרופון -->
@@ -420,11 +505,168 @@
         <div id="quotaSummary" class="muted"></div>
       </div>
 
+      <!-- אזור וידאו נפרד: הגדרות אמיתיות, תצוגה מפוצלת, תיקיית סרטונים מדרייב ושכבת כיתובים חיה -->
+      <div id="videoStudioSection" class="card">
+        <h2>אזור וידאו נפרד — הגדרות וידאו, תצוגה מפוצלת, סרטונים מדרייב ושכבת כיתובים חיה</h2>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <!-- תצוגה מקדימה של האולפן + גרירת כיתובים + מסך "תכף נשוב" -->
+          <div class="line-box">
+            <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+              <h3>במת אולפן (תצוגה מקדימה / מפוצלת)</h3>
+              <div class="row">
+                <button id="btnToggleBrb" class="warn small">⏸ מסך "תכף נשוב": כבוי</button>
+              </div>
+            </div>
+
+            <div id="staffVideoStage" class="video-stage">
+              <div id="staffBrbOverlay" class="brb-screen hidden">
+                <div style="font-size:22px; font-weight:800; color:#38bdf8;">⏸ תכף נשוב</div>
+                <div class="muted" style="margin-top:4px;">המאזינים רואים כעת מסך "תכף נשוב" בזמן שאתה מכין את האולפן</div>
+              </div>
+              <div id="staffDraftOverlaysLayer"></div>
+
+              <div class="video-pane">
+                <video id="staffStudioPreview" autoplay playsinline muted class="stage-media"></video>
+              </div>
+              <div id="staffClipPane" class="video-pane hidden">
+                <video id="staffClipVideo" autoplay playsinline controls class="stage-media"></video>
+              </div>
+            </div>
+
+            <div class="meter-track"><div id="masterLevelBar" class="meter-fill"></div></div>
+            <div class="muted" style="margin-top:4px;">מד עוצמת שידור חי — ניתן לגרור כיתובים בתצוגה המקדימה ולהעלות לשידור בלחיצה</div>
+          </div>
+
+          <!-- הגדרות אמיתיות לוידאו, תצוגה מפוצלת, פילטרים ו-Scene Switcher -->
+          <div class="line-box">
+            <h3>הגדרות וידאו, תצוגה מפוצלת ופילטרים</h3>
+            <div class="grid-2" style="margin-bottom:6px;">
+              <div>
+                <label class="muted">פריסת תצוגה</label>
+                <select id="videoLayoutMode">
+                  <option value="single">תצוגה רגילה (חלון אחד)</option>
+                  <option value="split">תצוגה מפוצלת (אולפן + סרטון מדרייב)</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted">ווליום ראשי בשידור</label>
+                <select id="primaryAudioSource">
+                  <option value="mixer">מיקסר האודיו / מיקרופון / שירים</option>
+                  <option value="video">אודיו של הסרטון / וידאו</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-3" style="margin-bottom:6px;">
+              <div>
+                <label class="muted">איכות / רזולוציה</label>
+                <select id="videoQualitySelect">
+                  <option value="360p">360p (חסכוני)</option>
+                  <option value="720p" selected>720p (HD)</option>
+                  <option value="1080p">1080p (Full HD)</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted">קצב פריימים (FPS)</label>
+                <select id="videoFpsSelect">
+                  <option value="15">15 FPS</option>
+                  <option value="24" selected>24 FPS</option>
+                  <option value="30">30 FPS</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted">פילטר חזותי</label>
+                <select id="videoFilterSelect">
+                  <option value="none">רגיל</option>
+                  <option value="grayscale">שחור-לבן</option>
+                  <option value="contrast">ניגודיות גבוהה</option>
+                  <option value="night">מצב לילה</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row" style="margin-top:6px;">
+              <label style="font-size:13px; margin:0;">
+                <input id="chkMirrorCamera" type="checkbox" style="width:auto; margin:0 0 0 6px;" />
+                היפוך מראה (Mirror) למצלמת שדרן
+              </label>
+              <button id="btnApplyVideoSettings" class="ok small">החל הגדרות וידאו</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- תיקיית סרטונים מיוחדת ב-Google Drive -->
+        <div class="line-box" style="margin-bottom:12px;">
+          <div class="row" style="justify-content:space-between;">
+            <h3>תיקיית סרטונים מיוחדת ב-Google Drive (סרטונים_לשידור)</h3>
+            <button id="btnRefreshDriveVideos" class="secondary small">רענן סרטונים מהדרייב</button>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <input id="driveVideoUploadInput" type="file" accept="video/*" style="flex:1; margin:0; background:var(--card); color:var(--text);" />
+            <button id="btnUploadVideoToDrive" class="ok small">העלה סרטון לתיקיית הסרטונים בדרייב</button>
+            <button id="btnStopClipPlayback" class="danger small">עצור סרטון</button>
+          </div>
+          <div id="videoUploadStatus" class="muted" style="margin-bottom:6px;"></div>
+          <div id="driveVideosList" class="muted">טוען סרטונים מתיקיית סרטונים_לשידור...</div>
+        </div>
+
+        <!-- שכבת כיתובים חיה מתקדמת (מוסתרת בזמן הקלדה, עולה לשידור רק בלחיצת כפתור, מיקום וצבעים לכל כיתוב) -->
+        <div class="line-box">
+          <h3>שכבת כיתובים חיה על גבי הווידאו (מוצג למאזינים רק בלחיצת "הפעל / עדכן בשידור")</h3>
+          <p class="muted" style="margin-top:-6px;">הקלד כיתוב, בחר מיקום (X/Y באחוזים או כפתור מיקום מהיר), צבע אותיות וצבע רקע — המאזינים לא רואים זאת עד שתלחץ על הכפתור.</p>
+
+          <div class="grid-4">
+            <div>
+              <label class="muted">טקסט הכיתוב</label>
+              <input id="overlayTextInput" type="text" placeholder="לדוגמה: שידור חי — רדיו שמעון" style="margin-bottom:0;" />
+            </div>
+            <div>
+              <label class="muted">מיקום אופקי (X: 0–90%)</label>
+              <input id="overlayXInput" type="number" min="0" max="90" value="10" style="margin-bottom:0;" />
+            </div>
+            <div>
+              <label class="muted">מיקום אנכי (Y: 0–90%)</label>
+              <input id="overlayYInput" type="number" min="0" max="90" value="80" style="margin-bottom:0;" />
+            </div>
+            <div>
+              <label class="muted">מיקום מהיר</label>
+              <select id="overlayPresetPos" style="margin-bottom:0;">
+                <option value="custom">לפי X/Y או גרירה</option>
+                <option value="top_right">למעלה מימין (10, 8)</option>
+                <option value="top_left">למעלה משמאל (65, 8)</option>
+                <option value="bottom_right">למטה מימין (10, 82)</option>
+                <option value="bottom_left">למטה משמאל (65, 82)</option>
+                <option value="center">מרכז המסך (35, 45)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-top:6px;">
+            <div>
+              <label class="muted">צבע אותיות</label>
+              <input id="overlayTextColor" type="color" value="#ffffff" style="margin-bottom:0;" />
+            </div>
+            <div>
+              <label class="muted">צבע רקע</label>
+              <input id="overlayBgColor" type="color" value="#0f172a" style="margin-bottom:0;" />
+            </div>
+            <div class="row" style="align-items:flex-end;">
+              <button id="btnAddDraftOverlay" class="secondary small">+ הוסף כיתוב לטיוטה</button>
+              <button id="btnPushOverlaysLive" class="ok small">📡 הפעל / עדכן כיתובים בשידור</button>
+              <button id="btnClearLiveOverlays" class="danger small">הסתר כיתובים מהמאזינים</button>
+            </div>
+          </div>
+
+          <div id="draftOverlaysList" style="margin-top:10px;" class="muted">אין כיתובים בטיוטה כרגע.</div>
+          <div id="liveOverlaysSummary" class="muted" style="margin-top:6px; color:#86efac;"></div>
+        </div>
+      </div>
+
       <!-- אזור תיקיות, חיפוש מהיר, תור שירים חכם, העלאה לדרייב ומיקסר -->
       <div id="studioMediaSection" class="card">
         <h2>תיקיות, חיפוש מהיר, תור שירים חכם ומיקסר אולפן</h2>
 
-        <!-- כפתור חזרה למעלה + בחירת תיקייה -->
         <div class="folder-top-bar">
           <div class="row">
             <button id="btnFolderBack" class="warn">⬅ חזור תיקייה אחת אחורה</button>
@@ -435,19 +677,16 @@
           <div id="currentFolderPath" style="font-weight:700; color:#38bdf8;">תיקייה נוכחית: -</div>
         </div>
 
-        <!-- חיפוש מהיר בכל התיקיות -->
         <div class="row" style="margin-bottom:10px;">
           <input id="driveSearchInput" type="text" placeholder="🔍 חיפוש מהיר לפי שם שיר, זמר או אלבום בכל התיקיות..." style="flex:1; margin:0;" />
           <button id="btnClearSearch" class="secondary small">נקה חיפוש</button>
         </div>
 
-        <!-- יצירת תיקייה חדשה בדרייב -->
         <div class="row" style="margin-bottom:12px;">
           <input id="newSubFolderName" type="text" placeholder="שם תיקייה חדשה בתיקייה הנוכחית..." style="flex:1; margin:0;" />
           <button id="btnCreateSubFolder">צור תיקייה בדרייב</button>
         </div>
 
-        <!-- העלאת קובץ ושמירה לדרייב -->
         <div class="line-box" style="margin-bottom:12px;">
           <h3>שמירת קובץ משותף ב-Google Drive (לפי התיקייה שבחרת)</h3>
           <div class="grid-3">
@@ -471,27 +710,17 @@
           <div id="driveUploadStatus" class="muted" style="margin-top:6px;"></div>
         </div>
 
-        <!-- נגן -->
         <div class="drive-player-box" style="margin-bottom:12px;">
           <div class="row" style="justify-content:space-between; margin-bottom:8px;">
             <div id="nowPlayingLabel" style="font-weight:700;">בחר קובץ מהתיקייה או מתור השירים (או טען ל-Deck A / Deck B)</div>
             <button id="btnClearNowPlaying" class="secondary small">אפס תצוגת שיר למאזינים</button>
           </div>
           <audio id="driveAudioPlayer" controls crossorigin="anonymous" class="local-audio-player"></audio>
-          <iframe
-            id="driveEmbedPlayer"
-            class="drive-embed-frame hidden"
-            allow="autoplay; encrypted-media"
-            allowfullscreen
-            title="נגן Google Drive"
-          ></iframe>
           <div id="drivePlayerHint" class="muted" style="margin-top:8px;"></div>
         </div>
 
-        <!-- רשימה פשוטה של תיקיות וקבצים -->
         <div id="driveBrowserList" class="muted">לחץ על "רענן תיקיות" לטעינת תיקיות ושירים מהדרייב.</div>
 
-        <!-- תור שירים חכם (Playlist Queue) -->
         <div class="line-box" style="margin-top:12px;">
           <div class="row" style="justify-content:space-between;">
             <h3>תור שירים חכם לשידור (Playlist Queue)</h3>
@@ -503,7 +732,6 @@
           <div id="playlistQueueList" class="muted">התור ריק. לחץ "+ לתור" ליד כל שיר כדי לבנות רשימת שידור.</div>
         </div>
 
-        <!-- מיקסר Deck A / Deck B + Auto-DJ + Ducking -->
         <div class="desktop-shell">
           <h3>מיקסר מוזיקה חכם (Deck A / Deck B + Auto-DJ + הנמכה אוטומטית בדיבור)</h3>
           <div class="row" style="margin-bottom:10px;">
@@ -717,7 +945,21 @@
     let cachedUsersList = [];
     let cachedSchedules = [];
     let driveRecordings = [];
+    let driveVideos = [];
     let currentActivePoll = null;
+
+    let draftOverlays = [];
+    let liveOverlays = [];
+    let currentVideoState = {
+      layoutMode: "single",
+      videoFilter: "none",
+      beRightBack: false,
+      primaryAudioSource: "mixer",
+      videoQuality: "720p",
+      videoFps: 24,
+      mirrorCamera: false,
+      activeClip: null
+    };
 
     let driveRootData = { publicFolder: null, personalFolder: null };
     let folderStack = [];
@@ -771,10 +1013,10 @@
     };
 
     const ROLE_DESCRIPTIONS = {
-      main_admin: "מבט מנהל ראשי: שידור, וידאו/מסך, Soundboard, EQ+Echo, סקרים, הקלטות לדרייב, תור שירים ו-6 קווים.",
-      admin: "מבט מנהל: שידור, וידאו/מסך, Soundboard, EQ+Echo, סקרים, הקלטות, מיקסר, תיקיות וקווי שיחה 1–6.",
+      main_admin: "מבט מנהל ראשי: וידאו נפרד, תצוגה מפוצלת, כיתובים חיים, סרטונים מדרייב, Soundboard, EQ+Echo, סקרים, הקלטות ו-6 קווים.",
+      admin: "מבט מנהל: וידאו נפרד, תצוגה מפוצלת, כיתובים חיים, סרטונים מדרייב, Soundboard, EQ+Echo, סקרים, הקלטות ו-6 קווים.",
       producer: "מבט מפיק: חדר ירוק למרואיינים, סינון מאזינים בקווים 1–6, העברת מאזינים לשדרן, סקרים וצ'אט.",
-      broadcaster: "מבט שדרן: שידור, וידאו/מסך, Soundboard, EQ+Echo, סקרים, הקלטות, תור שירים וקווים שהועברו אליך."
+      broadcaster: "מבט שדרן: וידאו נפרד, תצוגה מפוצלת, כיתובים חיים, סרטונים מדרייב, Soundboard, EQ+Echo, סקרים, הקלטות ותור שירים."
     };
 
     const HEBREW_DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
@@ -1141,7 +1383,6 @@
       applyEqAndEchoSettings();
     }
 
-    // Soundboard סינתטי חי (ללא תלות בקבצים חיצוניים)
     function playSoundEffect(fxKey, fxLabel) {
       ensureBroadcastMixerGraph();
       if (mixAudioCtx && mixAudioCtx.state === "suspended") {
@@ -1212,6 +1453,349 @@
       }
     });
 
+    // הגדרות וידאו, פילטרים, תצוגה מפוצלת, סרטונים מדרייב ושכבת כיתובים חיה
+    function getVideoConstraintsFromSettings() {
+      const q = document.getElementById("videoQualitySelect").value || "720p";
+      const fps = Number(document.getElementById("videoFpsSelect").value || 24);
+      const dims = q === "360p"
+        ? { width: { ideal: 640 }, height: { ideal: 360 } }
+        : q === "1080p"
+          ? { width: { ideal: 1920 }, height: { ideal: 1080 } }
+          : { width: { ideal: 1280 }, height: { ideal: 720 } };
+      return { ...dims, frameRate: { ideal: fps, max: fps } };
+    }
+
+    function getFilterClassName(filterVal) {
+      if (filterVal === "grayscale") return "filter-grayscale";
+      if (filterVal === "contrast") return "filter-contrast";
+      if (filterVal === "night") return "filter-night";
+      return "";
+    }
+
+    function applyVisualStylesToStages() {
+      const st = currentVideoState;
+      const filterCls = getFilterClassName(st.videoFilter);
+      const staffPreview = document.getElementById("staffStudioPreview");
+      const listenerVideo = document.getElementById("listenerStudioVideo");
+      const staffClip = document.getElementById("staffClipVideo");
+      const listenerClip = document.getElementById("listenerClipVideo");
+
+      [staffPreview, listenerVideo].forEach((el) => {
+        if (!el) return;
+        el.classList.remove("filter-grayscale", "filter-contrast", "filter-night", "mirrored");
+        if (filterCls) el.classList.add(filterCls);
+        if (st.mirrorCamera && studioVideoMode === "camera") el.classList.add("mirrored");
+      });
+
+      [staffClip, listenerClip].forEach((el) => {
+        if (!el) return;
+        el.classList.remove("filter-grayscale", "filter-contrast", "filter-night");
+        if (filterCls) el.classList.add(filterCls);
+      });
+
+      const hasClip = Boolean(st.activeClip && st.activeClip.streamUrl);
+      const isSplit = st.layoutMode === "split";
+
+      const staffStage = document.getElementById("staffVideoStage");
+      const staffClipPane = document.getElementById("staffClipPane");
+      if (staffStage) staffStage.classList.toggle("split-mode", isSplit || hasClip);
+      if (staffClipPane) staffClipPane.classList.toggle("hidden", !(isSplit || hasClip));
+
+      const listenerStage = document.getElementById("listenerVideoStage");
+      const listenerClipPane = document.getElementById("listenerClipPane");
+      const listenerStudioPane = document.getElementById("listenerStudioPane");
+      const viewMode = (document.getElementById("listenerViewMode") || {}).value || "auto";
+
+      if (listenerStage) {
+        listenerStage.classList.toggle("hidden", viewMode === "audio_only");
+        listenerStage.classList.toggle("compact-mode", viewMode === "compact");
+        listenerStage.style.maxHeight = viewMode === "compact" ? "180px" : "440px";
+        listenerStage.classList.toggle("split-mode", isSplit || (hasClip && studioVideoActive));
+      }
+      if (listenerClipPane) listenerClipPane.classList.toggle("hidden", !hasClip);
+      if (listenerStudioPane) listenerStudioPane.classList.toggle("hidden", hasClip && !isSplit && !studioVideoActive);
+
+      const staffBrb = document.getElementById("staffBrbOverlay");
+      const listenerBrb = document.getElementById("listenerBrbOverlay");
+      const btnBrb = document.getElementById("btnToggleBrb");
+      if (staffBrb) staffBrb.classList.toggle("hidden", !st.beRightBack);
+      if (listenerBrb) listenerBrb.classList.toggle("hidden", !st.beRightBack);
+      if (btnBrb) {
+        btnBrb.textContent = st.beRightBack ? '▶ חזור לשידור (בטל "תכף נשוב")' : '⏸ מסך "תכף נשוב": כבוי';
+      }
+
+      const videoMuted = st.primaryAudioSource !== "video";
+      if (staffClip) staffClip.muted = true;
+      if (listenerClip) {
+        listenerClip.muted = videoMuted;
+        if (hasClip && listenerClip.src !== st.activeClip.streamUrl) {
+          listenerClip.src = st.activeClip.streamUrl;
+          listenerClip.play().catch(() => {});
+        } else if (!hasClip && listenerClip.src) {
+          listenerClip.pause();
+          listenerClip.src = "";
+        }
+      }
+
+      const remoteAudio = document.getElementById("remoteBroadcastAudio");
+      if (remoteAudio && hasClip) {
+        remoteAudio.muted = !videoMuted;
+      }
+
+      renderDraftOverlays();
+      renderLiveOverlays();
+    }
+
+    function applyPresetOverlayPosition() {
+      const preset = document.getElementById("overlayPresetPos").value;
+      const xInp = document.getElementById("overlayXInput");
+      const yInp = document.getElementById("overlayYInput");
+      if (preset === "top_right") { xInp.value = "10"; yInp.value = "8"; }
+      else if (preset === "top_left") { xInp.value = "62"; yInp.value = "8"; }
+      else if (preset === "bottom_right") { xInp.value = "10"; yInp.value = "82"; }
+      else if (preset === "bottom_left") { xInp.value = "62"; yInp.value = "82"; }
+      else if (preset === "center") { xInp.value = "35"; yInp.value = "45"; }
+    }
+    document.getElementById("overlayPresetPos").addEventListener("change", applyPresetOverlayPosition);
+
+    document.getElementById("btnAddDraftOverlay").addEventListener("click", () => {
+      const text = document.getElementById("overlayTextInput").value.trim();
+      if (!text) {
+        alert("כתוב קודם את טקסט הכיתוב");
+        return;
+      }
+      const x = Math.max(0, Math.min(90, Number(document.getElementById("overlayXInput").value || 10)));
+      const y = Math.max(0, Math.min(90, Number(document.getElementById("overlayYInput").value || 80)));
+      const color = document.getElementById("overlayTextColor").value || "#ffffff";
+      const bgColor = document.getElementById("overlayBgColor").value || "#0f172a";
+
+      draftOverlays.push({
+        id: `ov_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        text,
+        x,
+        y,
+        color,
+        bgColor
+      });
+      document.getElementById("overlayTextInput").value = "";
+      renderDraftOverlays();
+    });
+
+    function removeDraftOverlay(id) {
+      draftOverlays = draftOverlays.filter((o) => o.id !== id);
+      renderDraftOverlays();
+    }
+
+    function renderDraftOverlays() {
+      const listEl = document.getElementById("draftOverlaysList");
+      const markerLayer = document.getElementById("staffDraftOverlaysLayer");
+      if (!listEl || !markerLayer) return;
+
+      markerLayer.innerHTML = draftOverlays
+        .map(
+          (ov) => `
+          <div class="draft-overlay-marker" style="left:${ov.x}%; top:${ov.y}%; color:${escapeAttr(ov.color)}; background:${escapeAttr(ov.bgColor)};">
+            ${escapeHtml(ov.text)} (${ov.x}%, ${ov.y}%)
+          </div>
+        `
+        )
+        .join("");
+
+      if (!draftOverlays.length) {
+        listEl.textContent = "אין כיתובים בטיוטה כרגע (המאזינים לא רואים כיתובים עד שתלחץ על 'הפעל / עדכן כיתובים בשידור').";
+        return;
+      }
+
+      listEl.innerHTML = draftOverlays
+        .map(
+          (ov) => `
+          <div class="item-row">
+            <span>
+              <span style="display:inline-block; padding:2px 8px; border-radius:6px; color:${escapeAttr(ov.color)}; background:${escapeAttr(ov.bgColor)}; font-weight:700;">
+                ${escapeHtml(ov.text)}
+              </span>
+              <span class="muted"> | מיקום: X=${ov.x}%, Y=${ov.y}%</span>
+            </span>
+            <button class="danger small" onclick="removeDraftOverlay('${escapeAttr(ov.id)}')">מחק מטיוטה</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function renderLiveOverlays() {
+      const listenerLayer = document.getElementById("listenerLiveOverlaysLayer");
+      const summaryEl = document.getElementById("liveOverlaysSummary");
+      if (listenerLayer) {
+        listenerLayer.innerHTML = (liveOverlays || [])
+          .map(
+            (ov) => `
+            <div class="live-overlay-item" style="left:${ov.x}%; top:${ov.y}%; color:${escapeAttr(ov.color)}; background:${escapeAttr(ov.bgColor)};">
+              ${escapeHtml(ov.text)}
+            </div>
+          `
+          )
+          .join("");
+      }
+      if (summaryEl) {
+        summaryEl.textContent = liveOverlays.length
+          ? `כרגע מוצגים למאזינים ${liveOverlays.length} כיתובים חיים על הווידאו.`
+          : "כרגע אין כיתובים פעילים על מסך המאזינים.";
+      }
+    }
+
+    document.getElementById("btnPushOverlaysLive").addEventListener("click", () => {
+      socket.emit("update_video_broadcast_state", { liveOverlays: draftOverlays });
+    });
+
+    document.getElementById("btnClearLiveOverlays").addEventListener("click", () => {
+      socket.emit("update_video_broadcast_state", { liveOverlays: [] });
+    });
+
+    document.getElementById("btnApplyVideoSettings").addEventListener("click", async () => {
+      const layoutMode = document.getElementById("videoLayoutMode").value;
+      const primaryAudioSource = document.getElementById("primaryAudioSource").value;
+      const videoQuality = document.getElementById("videoQualitySelect").value;
+      const videoFps = Number(document.getElementById("videoFpsSelect").value || 24);
+      const videoFilter = document.getElementById("videoFilterSelect").value;
+      const mirrorCamera = Boolean(document.getElementById("chkMirrorCamera").checked);
+
+      socket.emit("update_video_broadcast_state", {
+        layoutMode,
+        primaryAudioSource,
+        videoQuality,
+        videoFps,
+        videoFilter,
+        mirrorCamera
+      });
+
+      if (studioVideoStream && studioVideoMode === "camera") {
+        try {
+          const track = studioVideoStream.getVideoTracks()[0];
+          if (track && track.applyConstraints) {
+            await track.applyConstraints(getVideoConstraintsFromSettings());
+          }
+        } catch (_) {}
+      }
+    });
+
+    document.getElementById("btnToggleBrb").addEventListener("click", () => {
+      const nextVal = !currentVideoState.beRightBack;
+      socket.emit("update_video_broadcast_state", { beRightBack: nextVal });
+    });
+
+    document.getElementById("listenerViewMode").addEventListener("change", applyVisualStylesToStages);
+
+    // סרטונים מתיקיית סרטונים_לשידור ב-Google Drive
+    function renderDriveVideosList() {
+      const box = document.getElementById("driveVideosList");
+      if (!box) return;
+      if (!driveVideos || !driveVideos.length) {
+        box.textContent = "אין סרטונים בתיקיית סרטונים_לשידור כרגע. ניתן להעלות סרטון למעלה.";
+        return;
+      }
+      box.innerHTML = driveVideos
+        .map(
+          (v) => `
+          <div class="item-row">
+            <span>🎬 <strong>${escapeHtml(v.name)}</strong></span>
+            <div class="row">
+              <button class="ok small" onclick="playDriveClipInStage('${escapeAttr(v.id)}', '${escapeAttr(v.name)}')">הפעל סרטון לשידור</button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function playDriveClipInStage(fileId, name) {
+      const streamUrl = getDriveProxyStreamUrl(fileId);
+      const staffClip = document.getElementById("staffClipVideo");
+      if (staffClip) {
+        staffClip.src = streamUrl;
+        staffClip.muted = true;
+        staffClip.play().catch(() => {});
+      }
+      const nextLayout = document.getElementById("videoLayoutMode").value || "split";
+      socket.emit("update_video_broadcast_state", {
+        layoutMode: nextLayout,
+        activeClip: { id: fileId, name, streamUrl }
+      });
+    }
+
+    document.getElementById("btnStopClipPlayback").addEventListener("click", () => {
+      const staffClip = document.getElementById("staffClipVideo");
+      if (staffClip) {
+        staffClip.pause();
+        staffClip.src = "";
+      }
+      socket.emit("update_video_broadcast_state", { activeClip: null });
+    });
+
+    document.getElementById("btnUploadVideoToDrive").addEventListener("click", async () => {
+      const inp = document.getElementById("driveVideoUploadInput");
+      const statusEl = document.getElementById("videoUploadStatus");
+      const file = inp.files && inp.files[0];
+      if (!file) {
+        alert("בחר קובץ וידאו להעלאה לתיקיית הסרטונים בדרייב");
+        return;
+      }
+      statusEl.textContent = "מעלה סרטון לתיקיית סרטונים_לשידור בדרייב...";
+      statusEl.style.color = "#38bdf8";
+
+      try {
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const s = String(reader.result || "");
+            const idx = s.indexOf(",");
+            resolve(idx >= 0 ? s.slice(idx + 1) : s);
+          };
+          reader.onerror = () => reject(new Error("קריאת הסרטון נכשלה"));
+          reader.readAsDataURL(file);
+        });
+
+        const res = await fetch(`${SERVER_URL}/api/videos/upload`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: file.name,
+            mimeType: file.type || "video/mp4",
+            base64
+          })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          statusEl.textContent = data.error || "שגיאה בהעלאת הסרטון";
+          statusEl.style.color = "#fca5a5";
+          return;
+        }
+        driveVideos = data.videos || [];
+        inp.value = "";
+        statusEl.textContent = "הסרטון הועלה בהצלחה לתיקיית סרטונים_לשידור!";
+        statusEl.style.color = "#86efac";
+        renderDriveVideosList();
+      } catch (err) {
+        statusEl.textContent = err && err.message ? err.message : "שגיאה בהעלאת הסרטון";
+        statusEl.style.color = "#fca5a5";
+      }
+    });
+
+    document.getElementById("btnRefreshDriveVideos").addEventListener("click", async () => {
+      try {
+        const res = await fetch(`${SERVER_URL}/api/videos/list`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (data && data.success && Array.isArray(data.videos)) {
+          driveVideos = data.videos;
+          renderDriveVideosList();
+        }
+      } catch (_) {}
+    });
+
     function getOutgoingBroadcastStream() {
       const tracks = [];
       if (mixDestNode && mixDestNode.stream) {
@@ -1249,9 +1833,16 @@
       try {
         stopStudioVideo(false);
         if (mode === "screen") {
-          studioVideoStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+          const fps = Number(document.getElementById("videoFpsSelect").value || 24);
+          studioVideoStream = await navigator.mediaDevices.getDisplayMedia({
+            video: { frameRate: { ideal: fps, max: fps } },
+            audio: false
+          });
         } else {
-          studioVideoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          studioVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: getVideoConstraintsFromSettings(),
+            audio: false
+          });
         }
         const preview = document.getElementById("staffStudioPreview");
         if (preview) {
@@ -1259,6 +1850,7 @@
           preview.play().catch(() => {});
         }
         socket.emit("studio_video_state", { active: true, mode });
+        applyVisualStylesToStages();
         syncOutgoingStreamToAllPeers();
       } catch (_) {
         alert("לא ניתן להפעיל מצלמה או שיתוף מסך");
@@ -1275,6 +1867,7 @@
       if (notifyServer) {
         socket.emit("studio_video_state", { active: false, mode: "none" });
       }
+      applyVisualStylesToStages();
     }
 
     document.getElementById("btnStartCamera").addEventListener("click", () => startStudioVideo("camera"));
@@ -1299,12 +1892,6 @@
       } else if (active && broadcasterSocketId && !document.getElementById("listenerScreen").classList.contains("hidden")) {
         openCallPeerConnection(broadcasterSocketId, true);
       }
-    });
-
-    document.getElementById("btnToggleListenerVideo").addEventListener("click", () => {
-      const vid = document.getElementById("listenerStudioVideo");
-      if (!vid) return;
-      vid.classList.toggle("hidden");
     });
 
     function loadDriveTrackToDeck(driveFileId, fileName, deck, artist = "לא ידוע", album = "לא ידוע", indexInFolder = -1) {
@@ -1382,7 +1969,6 @@
     deckAAudio.addEventListener("ended", playNextAutoDjTrack);
     deckBAudio.addEventListener("ended", playNextAutoDjTrack);
 
-    // תור שירים חכם
     function addFileToQueueByIndex(idx) {
       if (!activeFolderNode || !activeFolderNode.files || !activeFolderNode.files[idx]) return;
       const f = activeFolderNode.files[idx];
@@ -1545,7 +2131,6 @@
       publishNowPlayingMeta("", "לא ידוע", "לא ידוע");
     });
 
-    // הקלטות מקומיות + שמירה קבועה ל-Google Drive
     function renderArchiveLists() {
       const staffBox = document.getElementById("staffArchiveList");
       const listenerBox = document.getElementById("listenerArchiveList");
@@ -1692,7 +2277,6 @@
       } catch (_) {}
     });
 
-    // סקרים והצבעות חיות
     function renderPollViews(poll) {
       currentActivePoll = poll || null;
       const staffBox = document.getElementById("staffPollResultsBox");
@@ -1817,14 +2401,38 @@
         driveRecordings = st.driveRecordings;
         renderArchiveLists();
       }
+      if (Array.isArray(st.driveVideos)) {
+        driveVideos = st.driveVideos;
+        renderDriveVideosList();
+      }
+      if (st.videoBroadcastState) {
+        currentVideoState = {
+          layoutMode: st.videoBroadcastState.layoutMode || "single",
+          videoFilter: st.videoBroadcastState.videoFilter || "none",
+          beRightBack: Boolean(st.videoBroadcastState.beRightBack),
+          primaryAudioSource: st.videoBroadcastState.primaryAudioSource || "mixer",
+          videoQuality: st.videoBroadcastState.videoQuality || "720p",
+          videoFps: Number(st.videoBroadcastState.videoFps || 24),
+          mirrorCamera: Boolean(st.videoBroadcastState.mirrorCamera),
+          activeClip: st.videoBroadcastState.activeClip || null
+        };
+        liveOverlays = Array.isArray(st.videoBroadcastState.liveOverlays)
+          ? st.videoBroadcastState.liveOverlays
+          : [];
+        applyVisualStylesToStages();
+      }
+
       renderPollViews(st.activePoll || null);
 
       const vBadge = document.getElementById("videoStatusBadge");
       if (vBadge) {
+        const hasClipNow = Boolean(currentVideoState.activeClip && currentVideoState.activeClip.streamUrl);
         vBadge.textContent = st.studioVideoActive
           ? `וידאו אולפן: ${st.studioVideoMode === "screen" ? "שיתוף מסך" : "מצלמה"}`
-          : "וידאו אולפן: כבוי";
-        vBadge.className = st.studioVideoActive ? "badge b-live" : "badge b-off";
+          : hasClipNow
+            ? "וידאו: סרטון מדרייב"
+            : "וידאו אולפן: כבוי";
+        vBadge.className = (st.studioVideoActive || hasClipNow) ? "badge b-live" : "badge b-off";
       }
       renderBroadcastBanner(st.isBroadcastStopped);
       renderQuotas(st);
@@ -1895,11 +2503,14 @@
         currentUser = data.user;
         if (Array.isArray(data.schedules)) cachedSchedules = data.schedules;
         if (Array.isArray(data.recordings)) driveRecordings = data.recordings;
+        if (Array.isArray(data.videos)) driveVideos = data.videos;
         myMode = desiredMode;
         showStaffScreen();
         renderAllScheduleViews();
         renderArchiveLists();
+        renderDriveVideosList();
         renderPlaylistQueue();
+        renderDraftOverlays();
         applyMixerLevels();
         socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode });
         loadDriveTree();
@@ -1926,6 +2537,7 @@
         isMainAdmin || !currentUser.canCreateUsers
       );
 
+      document.getElementById("videoStudioSection").classList.toggle("hidden", isProducer);
       document.getElementById("studioMediaSection").classList.toggle("hidden", isProducer);
       document.getElementById("waitingQueueBox").classList.toggle("hidden", isBroadcaster);
       document.getElementById("callLinesTitle").textContent = isBroadcaster
@@ -2126,7 +2738,7 @@
           const audioEl = document.getElementById("remoteBroadcastAudio");
           if (audioEl) {
             audioEl.srcObject = stream;
-            audioEl.muted = false;
+            audioEl.muted = currentVideoState.primaryAudioSource === "video" && Boolean(currentVideoState.activeClip);
             audioEl.volume = 1;
             audioEl.play().catch(() => {});
           }
@@ -2218,6 +2830,8 @@
       audioEl.volume = 1;
       audioEl.play().catch(() => {});
 
+      applyVisualStylesToStages();
+
       let target = activeBroadcasterSocketId;
       if (!target && latestState && Array.isArray(latestState.users)) {
         const liveBroadcaster =
@@ -2227,7 +2841,6 @@
         if (liveBroadcaster) target = liveBroadcaster.socketId;
       }
       if (!target) {
-        alert("אין כרגע שדרן משדר");
         return;
       }
 
@@ -2459,7 +3072,7 @@
       pathEl.textContent = `תיקייה נוכחית: ${activeFolderNode.name}`;
       let html = "";
 
-           const seenSubIds = new Set();
+      const seenSubIds = new Set();
       const subs = (activeFolderNode.subfolders || [])
         .filter((s) => {
           if (!s || !s.id || !isAllowedFolderForUser(s) || seenSubIds.has(s.id)) return false;
@@ -2469,7 +3082,6 @@
         .sort((a, b) =>
           String(a.name || "").localeCompare(String(b.name || ""), "he", { sensitivity: "base" })
         );
-
 
       for (let i = 0; i < subs.length; i++) {
         html += `
@@ -2521,7 +3133,6 @@
 
     function playAudioItem(streamUrl, fileId, fileName, artist = "לא ידוע", album = "לא ידוע") {
       ensureBroadcastMixerGraph();
-      const iframeEl = document.getElementById("driveEmbedPlayer");
       const audioEl = document.getElementById("driveAudioPlayer");
       const hintEl = document.getElementById("drivePlayerHint");
       const cleanArtist = String(artist || "").trim() || "לא ידוע";
@@ -2534,12 +3145,7 @@
       const extractedId = extractDriveFileId(fileId || streamUrl || "");
       const directUrl = extractedId ? getDriveProxyStreamUrl(extractedId) : streamUrl;
 
-      if (iframeEl) {
-        iframeEl.src = "";
-        iframeEl.classList.add("hidden");
-      }
       if (audioEl && directUrl) {
-        audioEl.classList.remove("hidden");
         audioEl.crossOrigin = "anonymous";
         audioEl.src = directUrl;
         audioEl.muted = Boolean(latestState && latestState.isBroadcastStopped);
@@ -2959,6 +3565,7 @@
       renderAllScheduleViews();
       renderArchiveLists();
       renderPollViews(currentActivePoll);
+      applyVisualStylesToStages();
       if (latestState) updateListenerLiveInfo(latestState);
     });
 
