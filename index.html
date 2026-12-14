@@ -231,18 +231,6 @@
     .filter-night { filter: brightness(78%) hue-rotate(190deg) saturate(135%); }
     .mirrored { transform: scaleX(-1); }
 
-    .brb-screen {
-      position: absolute;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.94);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 15;
-      text-align: center;
-      padding: 16px;
-    }
     .live-overlay-item {
       position: absolute;
       z-index: 20;
@@ -339,10 +327,6 @@
             </div>
 
             <div id="listenerVideoStage" class="video-stage">
-              <div id="listenerBrbOverlay" class="brb-screen hidden">
-                <div style="font-size:24px; font-weight:800; color:#38bdf8;">⏸ תכף אשוב</div>
-                <div class="muted" style="margin-top:6px;">האולפן בהכנות לשידור — נשארים מחוברים</div>
-              </div>
               <div id="listenerLiveOverlaysLayer"></div>
 
               <div id="listenerStudioPane" class="video-pane">
@@ -502,16 +486,9 @@
           <div class="line-box">
             <div class="row" style="justify-content:space-between; margin-bottom:8px;">
               <h3>במת אולפן (תצוגה מקדימה / מפוצלת)</h3>
-              <div class="row">
-                <button id="btnToggleBrb" class="warn small">⏸ הפעל "תכף אשוב"</button>
-              </div>
             </div>
 
             <div id="staffVideoStage" class="video-stage">
-              <div id="staffBrbOverlay" class="brb-screen hidden">
-                <div style="font-size:22px; font-weight:800; color:#38bdf8;">⏸ תכף אשוב</div>
-                <div class="muted" style="margin-top:4px;">המאזינים רואים כעת מסך "תכף אשוב" בזמן שאתה מכין את האולפן</div>
-              </div>
               <div id="staffDraftOverlaysLayer"></div>
 
               <div class="video-pane">
@@ -933,7 +910,6 @@
     let currentVideoState = {
       layoutMode: "single",
       videoFilter: "none",
-      beRightBack: false,
       primaryAudioSource: "mixer",
       videoQuality: "720p",
       videoFps: 24,
@@ -960,6 +936,8 @@
     let micEnabled = true;
     let selfMonitorEnabled = false;
     let studioVideoStream = null;
+    let studioVideoActive = false;
+    let studioVideoMode = "none";
 
     let mixAudioCtx = null;
     let mixDestNode = null;
@@ -1000,12 +978,6 @@
     };
 
     const HEBREW_DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
-
-    function setBeRightBackState(isActive) {
-      currentVideoState.beRightBack = Boolean(isActive);
-      applyVisualStylesToStages();
-      socket.emit("update_video_broadcast_state", { beRightBack: Boolean(isActive) });
-    }
 
     function getDriveProxyStreamUrl(driveFileId) {
       return `${SERVER_URL}/api/drive/stream/${encodeURIComponent(driveFileId)}`;
@@ -1499,15 +1471,6 @@
       if (listenerClipPane) listenerClipPane.classList.toggle("hidden", !hasClip);
       if (listenerStudioPane) listenerStudioPane.classList.toggle("hidden", hasClip && !isSplit && !studioVideoActive);
 
-      const staffBrb = document.getElementById("staffBrbOverlay");
-      const listenerBrb = document.getElementById("listenerBrbOverlay");
-      const btnBrb = document.getElementById("btnToggleBrb");
-      if (staffBrb) staffBrb.classList.toggle("hidden", !st.beRightBack);
-      if (listenerBrb) listenerBrb.classList.toggle("hidden", !st.beRightBack);
-      if (btnBrb) {
-        btnBrb.textContent = st.beRightBack ? '▶ הורד "תכף אשוב"' : '⏸ הפעל "תכף אשוב"';
-      }
-
       const videoMuted = st.primaryAudioSource !== "video";
       if (staffClip) staffClip.muted = true;
       if (listenerClip) {
@@ -1663,11 +1626,6 @@
       }
     });
 
-    document.getElementById("btnToggleBrb").addEventListener("click", () => {
-      const nextVal = !currentVideoState.beRightBack;
-      setBeRightBackState(nextVal);
-    });
-
     document.getElementById("listenerViewMode").addEventListener("change", applyVisualStylesToStages);
 
     function renderDriveVideosList() {
@@ -1692,7 +1650,6 @@
     }
 
     function playDriveClipInStage(fileId, name) {
-      setBeRightBackState(false);
       const streamUrl = getDriveProxyStreamUrl(fileId);
       const staffClip = document.getElementById("staffClipVideo");
       if (staffClip) {
@@ -1703,7 +1660,6 @@
       const nextLayout = document.getElementById("videoLayoutMode").value || "split";
       socket.emit("update_video_broadcast_state", {
         layoutMode: nextLayout,
-        beRightBack: false,
         activeClip: { id: fileId, name, streamUrl }
       });
     }
@@ -1816,7 +1772,6 @@
 
     async function startStudioVideo(mode) {
       try {
-        setBeRightBackState(false);
         stopStudioVideo(false);
         if (mode === "screen") {
           const fps = Number(document.getElementById("videoFpsSelect").value || 24);
@@ -1830,6 +1785,8 @@
             audio: false
           });
         }
+        studioVideoActive = true;
+        studioVideoMode = mode;
         const preview = document.getElementById("staffStudioPreview");
         if (preview) {
           preview.srcObject = studioVideoStream;
@@ -1848,6 +1805,8 @@
         studioVideoStream.getTracks().forEach((t) => t.stop());
         studioVideoStream = null;
       }
+      studioVideoActive = false;
+      studioVideoMode = "none";
       const preview = document.getElementById("staffStudioPreview");
       if (preview) preview.srcObject = null;
       if (notifyServer) {
@@ -1861,6 +1820,8 @@
     document.getElementById("btnStopVideo").addEventListener("click", () => stopStudioVideo(true));
 
     socket.on("studio_video_updated", ({ active, mode, broadcasterSocketId }) => {
+      studioVideoActive = Boolean(active);
+      studioVideoMode = mode || "none";
       const badge = document.getElementById("videoStatusBadge");
       if (badge) {
         badge.textContent = active
@@ -2395,7 +2356,6 @@
         currentVideoState = {
           layoutMode: st.videoBroadcastState.layoutMode || "single",
           videoFilter: st.videoBroadcastState.videoFilter || "none",
-          beRightBack: Boolean(st.videoBroadcastState.beRightBack),
           primaryAudioSource: st.videoBroadcastState.primaryAudioSource || "mixer",
           videoQuality: st.videoBroadcastState.videoQuality || "720p",
           videoFps: Number(st.videoBroadcastState.videoFps || 24),
