@@ -190,7 +190,6 @@
       transition: width 200ms ease;
     }
 
-    /* במה / אזור וידאו (תצוגה רגילה או מפוצלת + שכבת כיתובים חיה) */
     .video-stage {
       position: relative;
       width: 100%;
@@ -285,7 +284,6 @@
   </header>
 
   <div class="container">
-    <!-- מסך כניסה -->
     <div id="loginScreen" class="grid-2">
       <div class="card">
         <h2>כניסת צוות (מנהל ראשי / מנהל / מפיק / שדרן)</h2>
@@ -313,7 +311,6 @@
       </div>
     </div>
 
-    <!-- מסך מאזין -->
     <div id="listenerScreen" class="hidden">
       <div class="grid-2">
         <div class="card">
@@ -329,7 +326,6 @@
             <div id="listenerLastFx" style="margin-top:4px; color:#fde68a; font-size:13px;"></div>
           </div>
 
-          <!-- במה / וידאו מאזין (רגיל / מפוצל / סרטון מדרייב + שכבת כיתובים חיה) -->
           <div class="line-box" style="margin-top:10px;">
             <div class="row" style="justify-content:space-between; margin-bottom:8px;">
               <strong>במת וידאו ושידור למאזין</strong>
@@ -344,7 +340,7 @@
 
             <div id="listenerVideoStage" class="video-stage">
               <div id="listenerBrbOverlay" class="brb-screen hidden">
-                <div style="font-size:24px; font-weight:800; color:#38bdf8;">⏸ תכף נשוב</div>
+                <div style="font-size:24px; font-weight:800; color:#38bdf8;">⏸ תכף אשוב</div>
                 <div class="muted" style="margin-top:6px;">האולפן בהכנות לשידור — נשארים מחוברים</div>
               </div>
               <div id="listenerLiveOverlaysLayer"></div>
@@ -390,13 +386,11 @@
         </div>
       </div>
 
-      <!-- ארכיון הקלטות למאזינים -->
       <div class="card">
         <h2>הקלטות ושידורים שמורים (באולפן וב-Google Drive)</h2>
         <div id="listenerArchiveList" class="muted">אין הקלטות שמורות כרגע.</div>
       </div>
 
-      <!-- לוח שידורים מלא למאזין -->
       <div class="card">
         <h2>לוח השידורים והתוכניות (לפי ימים ושעות)</h2>
         <div style="overflow-x:auto;">
@@ -418,7 +412,6 @@
       </div>
     </div>
 
-    <!-- מסך צוות מותאם תפקיד -->
     <div id="staffScreen" class="hidden">
       <div class="card">
         <div class="row" style="justify-content:space-between;">
@@ -439,13 +432,11 @@
         </div>
         <div id="roleFocusBanner" class="role-banner"></div>
 
-        <!-- תצוגת המשבצות והשעות שהמנהל הגדיר לשדרן -->
         <div id="myAssignedProgramBox" class="program-box">
           <div style="font-weight:700; color:#86efac; margin-bottom:6px;">התוכניות והשעות שלי בלוח השידורים:</div>
           <div id="myScheduleSlotsList" class="muted">לא הוגדרו לך שעות שידור כרגע</div>
         </div>
 
-        <!-- הקלטת שידור + שמירה קבועה ל-Drive -->
         <div class="line-box" style="margin-top:12px;">
           <h3>הקלטת שידור, שמירה קבועה ל-Drive וארכיון</h3>
           <input id="recordingTitleInput" type="text" placeholder="שם להקלטה (לדוגמה: תוכנית ערב - מוצאי שבת)" />
@@ -459,7 +450,6 @@
           <div id="staffArchiveList" style="margin-top:8px;" class="muted">אין הקלטות עדיין.</div>
         </div>
 
-        <!-- Soundboard + EQ 3 ערוצים + Echo למיקרופון -->
         <div class="grid-2" style="margin-top:12px; margin-bottom:8px;">
           <div class="line-box">
             <h3>פאד סאונד ואפקטים חי (Soundboard)</h3>
@@ -505,24 +495,22 @@
         <div id="quotaSummary" class="muted"></div>
       </div>
 
-      <!-- אזור וידאו נפרד: הגדרות אמיתיות, תצוגה מפוצלת, תיקיית סרטונים מדרייב ושכבת כיתובים חיה -->
       <div id="videoStudioSection" class="card">
         <h2>אזור וידאו נפרד — הגדרות וידאו, תצוגה מפוצלת, סרטונים מדרייב ושכבת כיתובים חיה</h2>
 
         <div class="grid-2" style="margin-bottom:12px;">
-          <!-- תצוגה מקדימה של האולפן + גרירת כיתובים + מסך "תכף נשוב" -->
           <div class="line-box">
             <div class="row" style="justify-content:space-between; margin-bottom:8px;">
               <h3>במת אולפן (תצוגה מקדימה / מפוצלת)</h3>
               <div class="row">
-                <button id="btnToggleBrb" class="warn small">⏸ מסך "תכף נשוב": כבוי</button>
+                <button id="btnToggleBrb" class="warn small">⏸ הפעל "תכף אשוב"</button>
               </div>
             </div>
 
             <div id="staffVideoStage" class="video-stage">
               <div id="staffBrbOverlay" class="brb-screen hidden">
-                <div style="font-size:22px; font-weight:800; color:#38bdf8;">⏸ תכף נשוב</div>
-                <div class="muted" style="margin-top:4px;">המאזינים רואים כעת מסך "תכף נשוב" בזמן שאתה מכין את האולפן</div>
+                <div style="font-size:22px; font-weight:800; color:#38bdf8;">⏸ תכף אשוב</div>
+                <div class="muted" style="margin-top:4px;">המאזינים רואים כעת מסך "תכף אשוב" בזמן שאתה מכין את האולפן</div>
               </div>
               <div id="staffDraftOverlaysLayer"></div>
 
@@ -538,7 +526,6 @@
             <div class="muted" style="margin-top:4px;">מד עוצמת שידור חי — ניתן לגרור כיתובים בתצוגה המקדימה ולהעלות לשידור בלחיצה</div>
           </div>
 
-          <!-- הגדרות אמיתיות לוידאו, תצוגה מפוצלת, פילטרים ו-Scene Switcher -->
           <div class="line-box">
             <h3>הגדרות וידאו, תצוגה מפוצלת ופילטרים</h3>
             <div class="grid-2" style="margin-bottom:6px;">
@@ -596,7 +583,6 @@
           </div>
         </div>
 
-        <!-- תיקיית סרטונים מיוחדת ב-Google Drive -->
         <div class="line-box" style="margin-bottom:12px;">
           <div class="row" style="justify-content:space-between;">
             <h3>תיקיית סרטונים מיוחדת ב-Google Drive (סרטונים_לשידור)</h3>
@@ -611,7 +597,6 @@
           <div id="driveVideosList" class="muted">טוען סרטונים מתיקיית סרטונים_לשידור...</div>
         </div>
 
-        <!-- שכבת כיתובים חיה מתקדמת (מוסתרת בזמן הקלדה, עולה לשידור רק בלחיצת כפתור, מיקום וצבעים לכל כיתוב) -->
         <div class="line-box">
           <h3>שכבת כיתובים חיה על גבי הווידאו (מוצג למאזינים רק בלחיצת "הפעל / עדכן בשידור")</h3>
           <p class="muted" style="margin-top:-6px;">הקלד כיתוב, בחר מיקום (X/Y באחוזים או כפתור מיקום מהיר), צבע אותיות וצבע רקע — המאזינים לא רואים זאת עד שתלחץ על הכפתור.</p>
@@ -663,7 +648,6 @@
         </div>
       </div>
 
-      <!-- אזור תיקיות, חיפוש מהיר, תור שירים חכם, העלאה לדרייב ומיקסר -->
       <div id="studioMediaSection" class="card">
         <h2>תיקיות, חיפוש מהיר, תור שירים חכם ומיקסר אולפן</h2>
 
@@ -775,7 +759,6 @@
         </div>
       </div>
 
-      <!-- פאנל מנהל ראשי -->
       <div id="mainAdminPanel" class="card hidden">
         <h2>ניהול מנהל ראשי (לוח תוכניות לפי שעות, מכסות, משתמשים והרשאות)</h2>
         <div class="grid-2">
@@ -868,7 +851,6 @@
         </div>
       </div>
 
-      <!-- פאנל יצירת משתמשים מורשה -->
       <div id="delegatedCreatePanel" class="card hidden">
         <h3>יצירת חשבון חדש (מורשה)</h3>
         <input id="delNewUser" type="text" placeholder="שם משתמש חדש" />
@@ -880,7 +862,6 @@
         <button id="btnDelCreateUser" class="ok">צור משתמש</button>
       </div>
 
-      <!-- 6 קווי שיחה + חדר ירוק למרואיינים + תור מאזינים -->
       <div id="callLinesSection" class="card">
         <h2 id="callLinesTitle">קווי שיחה 1–6, חדר ירוק ותור מאזינים</h2>
         <div id="waitingQueueBox" class="line-box" style="margin-bottom:12px;">
@@ -890,7 +871,6 @@
         <div id="linesGrid" class="grid-6"></div>
       </div>
 
-      <!-- סקרים חיים + צ'אט + מסכים -->
       <div class="card">
         <h2>ניהול סקרים והצבעות חיות למאזינים</h2>
         <div class="grid-3">
@@ -1020,6 +1000,12 @@
     };
 
     const HEBREW_DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+
+    function setBeRightBackState(isActive) {
+      currentVideoState.beRightBack = Boolean(isActive);
+      applyVisualStylesToStages();
+      socket.emit("update_video_broadcast_state", { beRightBack: Boolean(isActive) });
+    }
 
     function getDriveProxyStreamUrl(driveFileId) {
       return `${SERVER_URL}/api/drive/stream/${encodeURIComponent(driveFileId)}`;
@@ -1259,7 +1245,6 @@
       );
     }
 
-    // מיקסר אודיו + EQ 3 ערוצים + Echo למיקרופון
     function ensureBroadcastMixerGraph() {
       if (mixAudioCtx && mixDestNode && analyserNode && eqBassNode && eqMidNode && eqTrebleNode) return;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1453,7 +1438,6 @@
       }
     });
 
-    // הגדרות וידאו, פילטרים, תצוגה מפוצלת, סרטונים מדרייב ושכבת כיתובים חיה
     function getVideoConstraintsFromSettings() {
       const q = document.getElementById("videoQualitySelect").value || "720p";
       const fps = Number(document.getElementById("videoFpsSelect").value || 24);
@@ -1521,7 +1505,7 @@
       if (staffBrb) staffBrb.classList.toggle("hidden", !st.beRightBack);
       if (listenerBrb) listenerBrb.classList.toggle("hidden", !st.beRightBack);
       if (btnBrb) {
-        btnBrb.textContent = st.beRightBack ? '▶ חזור לשידור (בטל "תכף נשוב")' : '⏸ מסך "תכף נשוב": כבוי';
+        btnBrb.textContent = st.beRightBack ? '▶ הורד "תכף אשוב"' : '⏸ הפעל "תכף אשוב"';
       }
 
       const videoMuted = st.primaryAudioSource !== "video";
@@ -1681,12 +1665,11 @@
 
     document.getElementById("btnToggleBrb").addEventListener("click", () => {
       const nextVal = !currentVideoState.beRightBack;
-      socket.emit("update_video_broadcast_state", { beRightBack: nextVal });
+      setBeRightBackState(nextVal);
     });
 
     document.getElementById("listenerViewMode").addEventListener("change", applyVisualStylesToStages);
 
-    // סרטונים מתיקיית סרטונים_לשידור ב-Google Drive
     function renderDriveVideosList() {
       const box = document.getElementById("driveVideosList");
       if (!box) return;
@@ -1709,6 +1692,7 @@
     }
 
     function playDriveClipInStage(fileId, name) {
+      setBeRightBackState(false);
       const streamUrl = getDriveProxyStreamUrl(fileId);
       const staffClip = document.getElementById("staffClipVideo");
       if (staffClip) {
@@ -1719,6 +1703,7 @@
       const nextLayout = document.getElementById("videoLayoutMode").value || "split";
       socket.emit("update_video_broadcast_state", {
         layoutMode: nextLayout,
+        beRightBack: false,
         activeClip: { id: fileId, name, streamUrl }
       });
     }
@@ -1831,6 +1816,7 @@
 
     async function startStudioVideo(mode) {
       try {
+        setBeRightBackState(false);
         stopStudioVideo(false);
         if (mode === "screen") {
           const fps = Number(document.getElementById("videoFpsSelect").value || 24);
