@@ -976,6 +976,8 @@
   </div>
 
   <script>
+    // הכנס כאן את כתובת ה-Web App של Google Apps Script (לדוגמה: https://script.google.com/macros/s/XXXXX/exec)
+   const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyDhuVSftA_M4FlUQnRpS0SBBNAN52OtJo2m89dyL-e81-cCp00hPh0lZ5FUdcb6rLP/exec";
     const SERVER_URL = "https://radio-2-sa9j.onrender.com";
     const socket = io(SERVER_URL, { transports: ["polling", "websocket"] });
     const LINE_NUMBERS = [1, 2, 3, 4, 5, 6];
@@ -1008,6 +1010,7 @@
     let allAudioFilesCatalog = [];
     let playlistQueue = [];
     let currentAutoDjIndex = -1;
+    const objectUrlByFileId = new Map();
 
     const deckAAudio = new Audio();
     const deckBAudio = new Audio();
@@ -1069,8 +1072,47 @@
 
     const HEBREW_DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
-    function getDriveProxyStreamUrl(driveFileId) {
-      return `${SERVER_URL}/api/drive/stream/${encodeURIComponent(driveFileId)}`;
+    async function callAppsScript(payload) {
+      const cleanUrl = String(APPS_SCRIPT_URL || "").trim();
+      if (!cleanUrl) {
+        return { success: false, error: "לא הוגדרה כתובת APPS_SCRIPT_URL ב-HTML" };
+      }
+      const res = await fetch(cleanUrl, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload || {})
+      });
+      return res.json();
+    }
+
+    async function resolvePlayableMediaUrl(fileId, fallbackUrl) {
+      const cleanId = extractDriveFileId(fileId || fallbackUrl || "");
+      if (cleanId && objectUrlByFileId.has(cleanId)) {
+        return objectUrlByFileId.get(cleanId);
+      }
+      if (cleanId && String(APPS_SCRIPT_URL || "").trim()) {
+        try {
+          const data = await callAppsScript({ action: "get_file_audio", fileId: cleanId });
+          if (data && data.success && data.base64) {
+            const byteChars = atob(data.base64);
+            const byteNumbers = new Array(byteChars.length);
+            for (let i = 0; i < byteChars.length; i++) {
+              byteNumbers[i] = byteChars.charCodeAt(i);
+            }
+            const blob = new Blob([new Uint8Array(byteNumbers)], {
+              type: data.mimeType || "audio/mpeg"
+            });
+            const blobUrl = URL.createObjectURL(blob);
+            objectUrlByFileId.set(cleanId, blobUrl);
+            return blobUrl;
+          }
+        } catch (_) {}
+      }
+      if (cleanId) {
+        return `${SERVER_URL}/api/drive/stream/${encodeURIComponent(cleanId)}`;
+      }
+      return fallbackUrl || "";
     }
 
     function extractDriveFileId(rawInput) {
@@ -2003,7 +2045,7 @@
           <div class="item-row">
             <span>🎬 <strong>${escapeHtml(v.name)}</strong></span>
             <div class="row">
-              <button class="ok small" onclick="playDriveClipInStage('${escapeAttr(v.id)}', '${escapeAttr(v.name)}')">הפעל סרטון לשידור</button>
+              <button class="ok small" onclick="playDriveClipInStage('${escapeAttr(v.id)}', '${escapeAttr(v.name)}', '${escapeAttr(v.streamUrl || "")}')">הפעל סרטון לשידור</button>
             </div>
           </div>
         `
@@ -2011,8 +2053,8 @@
         .join("");
     }
 
-    function playDriveClipInStage(fileId, name) {
-      const streamUrl = getDriveProxyStreamUrl(fileId);
+    async function playDriveClipInStage(fileId, name, fallbackUrl = "") {
+      const streamUrl = await resolvePlayableMediaUrl(fileId, fallbackUrl);
       const staffClip = document.getElementById("staffClipVideo");
       if (staffClip) {
         staffClip.src = streamUrl;
@@ -2058,16 +2100,23 @@
           reader.readAsDataURL(file);
         });
 
-        const res = await fetch(`${SERVER_URL}/api/videos/upload`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fileName: file.name,
-            mimeType: file.type || "video/mp4",
-            base64
-          })
-        });
-        const data = await res.json();
+        const data = String(APPS_SCRIPT_URL || "").trim()
+          ? await callAppsScript({
+              action: "upload_video_file",
+              fileName: file.name,
+              mimeType: file.type || "video/mp4",
+              base64
+            })
+          : await (await fetch(`${SERVER_URL}/api/videos/upload`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                fileName: file.name,
+                mimeType: file.type || "video/mp4",
+                base64
+              })
+            })).json();
+
         if (!data.success) {
           statusEl.textContent = data.error || "שגיאה בהעלאת הסרטון";
           statusEl.style.color = "#fca5a5";
@@ -2086,12 +2135,14 @@
 
     document.getElementById("btnRefreshDriveVideos").addEventListener("click", async () => {
       try {
-        const res = await fetch(`${SERVER_URL}/api/videos/list`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({})
-        });
-        const data = await res.json();
+        const data = String(APPS_SCRIPT_URL || "").trim()
+          ? await callAppsScript({ action: "list_drive_videos" })
+          : await (await fetch(`${SERVER_URL}/api/videos/list`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({})
+            })).json();
+
         if (data && data.success && Array.isArray(data.videos)) {
           driveVideos = data.videos;
           renderDriveVideosList();
@@ -2206,9 +2257,9 @@
       }
     });
 
-    function loadDriveTrackToDeck(driveFileId, fileName, deck, artist = "לא ידוע", album = "לא ידוע", indexInFolder = -1) {
-      const cleanId = extractDriveFileId(driveFileId);
-      if (!cleanId) {
+    async function loadDriveTrackToDeck(driveFileId, fileName, deck, artist = "לא ידוע", album = "לא ידוע", indexInFolder = -1, fallbackUrl = "") {
+      const cleanId = extractDriveFileId(driveFileId || fallbackUrl);
+      if (!cleanId && !fallbackUrl) {
         alert("מזהה קובץ Drive לא תקין");
         return;
       }
@@ -2222,7 +2273,7 @@
 
       const cleanArtist = String(artist || "").trim() || "לא ידוע";
       const cleanAlbum = String(album || "").trim() || "לא ידוע";
-      const streamUrl = getDriveProxyStreamUrl(cleanId);
+      const streamUrl = await resolvePlayableMediaUrl(cleanId, fallbackUrl);
       const targetAudio = deck === "B" ? deckBAudio : deckAAudio;
       const titleEl = document.getElementById(deck === "B" ? "deckBTitle" : "deckATitle");
 
@@ -2258,7 +2309,8 @@
           "A",
           nextItem.artist || "לא ידוע",
           nextItem.album || "לא ידוע",
-          -1
+          -1,
+          nextItem.streamUrl || ""
         );
         return;
       }
@@ -2274,7 +2326,8 @@
         "A",
         nextFile.artist || "לא ידוע",
         nextFile.album || "לא ידוע",
-        nextIdx
+        nextIdx,
+        nextFile.streamUrl || ""
       );
     }
 
@@ -2318,7 +2371,8 @@
         "A",
         item.artist || "לא ידוע",
         item.album || "לא ידוע",
-        -1
+        -1,
+        item.streamUrl || ""
       );
     }
 
@@ -2448,11 +2502,11 @@
       const listenerBox = document.getElementById("listenerArchiveList");
 
       const driveRows = (driveRecordings || []).map((rec) => {
-        const proxyUrl = getDriveProxyStreamUrl(rec.id);
+        const directUrl = objectUrlByFileId.get(rec.id) || rec.streamUrl || `${SERVER_URL}/api/drive/stream/${encodeURIComponent(rec.id)}`;
         return `
           <div class="item-row">
             <span>☁️ <strong>${escapeHtml(rec.title)}</strong> <span class="muted">(ב-Google Drive${rec.dateStr ? ` | ${escapeHtml(rec.dateStr)}` : ""})</span></span>
-            <audio controls src="${escapeAttr(proxyUrl)}" style="height:36px; max-width:280px;"></audio>
+            <audio controls src="${escapeAttr(directUrl)}" style="height:36px; max-width:280px;"></audio>
           </div>
         `;
       });
@@ -2545,17 +2599,21 @@
           reader.readAsDataURL(blobToSave);
         });
 
-        const res = await fetch(`${SERVER_URL}/api/recordings/save`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title,
-            mimeType: blobToSave.type || "audio/webm",
-            base64,
-            recordedBy: currentUser ? currentUser.username : "אולפן"
-          })
-        });
-        const data = await res.json();
+        const payload = {
+          title,
+          mimeType: blobToSave.type || "audio/webm",
+          base64,
+          recordedBy: currentUser ? currentUser.username : "אולפן"
+        };
+
+        const data = String(APPS_SCRIPT_URL || "").trim()
+          ? await callAppsScript({ action: "save_recording_to_drive", ...payload })
+          : await (await fetch(`${SERVER_URL}/api/recordings/save`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            })).json();
+
         if (!data.success) {
           statusEl.textContent = data.error || "שגיאה בשמירה לדרייב";
           statusEl.style.color = "#fca5a5";
@@ -2576,12 +2634,14 @@
 
     document.getElementById("btnRefreshRecordings").addEventListener("click", async () => {
       try {
-        const res = await fetch(`${SERVER_URL}/api/recordings/list`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({})
-        });
-        const data = await res.json();
+        const data = String(APPS_SCRIPT_URL || "").trim()
+          ? await callAppsScript({ action: "list_drive_recordings" })
+          : await (await fetch(`${SERVER_URL}/api/recordings/list`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({})
+            })).json();
+
         if (data && data.success && Array.isArray(data.recordings)) {
           driveRecordings = data.recordings;
           renderArchiveLists();
@@ -2693,7 +2753,7 @@
     });
 
     socket.on("schedules_updated", ({ schedules }) => {
-      if (Array.isArray(schedules)) {
+      if (!String(APPS_SCRIPT_URL || "").trim() && Array.isArray(schedules)) {
         cachedSchedules = schedules;
         renderAllScheduleViews();
         if (latestState) updateListenerLiveInfo(latestState);
@@ -2706,14 +2766,14 @@
 
     socket.on("system_state", (st) => {
       latestState = st;
-      if (Array.isArray(st.schedules)) {
+      if (!String(APPS_SCRIPT_URL || "").trim() && Array.isArray(st.schedules)) {
         cachedSchedules = st.schedules;
       }
-      if (Array.isArray(st.driveRecordings)) {
+      if (!String(APPS_SCRIPT_URL || "").trim() && Array.isArray(st.driveRecordings)) {
         driveRecordings = st.driveRecordings;
         renderArchiveLists();
       }
-      if (Array.isArray(st.driveVideos)) {
+      if (!String(APPS_SCRIPT_URL || "").trim() && Array.isArray(st.driveVideos)) {
         driveVideos = st.driveVideos;
         renderDriveVideosList();
       }
@@ -2837,12 +2897,14 @@
       }
 
       try {
-        const res = await fetch(`${SERVER_URL}/api/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password })
-        });
-        const data = await res.json();
+        const data = String(APPS_SCRIPT_URL || "").trim()
+          ? await callAppsScript({ action: "login", username, password })
+          : await (await fetch(`${SERVER_URL}/api/login`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ username, password })
+            })).json();
+
         if (!data.success) {
           errEl.textContent = data.error || "שגיאה בהתחברות";
           return;
@@ -2869,10 +2931,9 @@
 
     function applyRoleLayout(role) {
       const isMainAdmin = role === "main_admin";
-      const isProducer = role === "producer";
-      const isBroadcaster = role === "broadcaster";
       const canStop = ["main_admin", "admin", "producer"].includes(role);
       const canRemoteControl = ["main_admin", "admin", "producer"].includes(role);
+      const isBroadcaster = role === "broadcaster";
 
       document.getElementById("roleFocusBanner").textContent =
         ROLE_DESCRIPTIONS[role] || "מבט צוות מותאם לתפקיד.";
@@ -2886,7 +2947,6 @@
         isMainAdmin || !currentUser.canCreateUsers
       );
 
-      // למפיק יש כעת גישה מלאה גם לדרייב, למיקסר ולווידאו כדי לשלוט בכל מה שהשדרן יכול!
       document.getElementById("videoStudioSection").classList.remove("hidden");
       document.getElementById("studioMediaSection").classList.remove("hidden");
       document.getElementById("waitingQueueBox").classList.toggle("hidden", isBroadcaster);
@@ -3271,7 +3331,7 @@
             const fname = String(f.name || f.title || `קובץ ${idx + 1}`);
             const extractedId = extractDriveFileId(f.streamUrl || f.url || f.downloadUrl || f.id || "");
             const streamUrl = extractedId
-              ? getDriveProxyStreamUrl(extractedId)
+              ? `${SERVER_URL}/api/drive/stream/${encodeURIComponent(extractedId)}`
               : (f.streamUrl || f.url || f.downloadUrl || "");
             return {
               id: fid,
@@ -3331,9 +3391,12 @@
     async function loadDriveTree() {
       if (!currentUser) return;
       try {
-        const data = await postWithFallback("/api/folders/tree", "/api/tree", {
-          username: currentUser.username
-        });
+        const data = String(APPS_SCRIPT_URL || "").trim()
+          ? await callAppsScript({ action: "get_tree", username: currentUser.username })
+          : await postWithFallback("/api/folders/tree", "/api/tree", {
+              username: currentUser.username
+            });
+
         if (!data.success) {
           document.getElementById("driveBrowserList").textContent = "לא ניתן לטעון תיקיות מהדרייב";
           return;
@@ -3407,8 +3470,8 @@
               </span>
               <div class="row">
                 <button class="secondary small" onclick="addCatalogFileToQueue(${idx})">+ לתור</button>
-                <button class="ok small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(f.artist)}', '${escapeAttr(f.album)}', -1)">טען ל-A</button>
-                <button class="warn small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'B', '${escapeAttr(f.artist)}', '${escapeAttr(f.album)}', -1)">טען ל-B</button>
+                <button class="ok small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(f.artist)}', '${escapeAttr(f.album)}', -1, '${escapeAttr(f.streamUrl || "")}')">טען ל-A</button>
+                <button class="warn small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'B', '${escapeAttr(f.artist)}', '${escapeAttr(f.album)}', -1, '${escapeAttr(f.streamUrl || "")}')">טען ל-B</button>
                 ${canSendToBroadcaster ? `<button class="ok small" onclick="sendDriveTrackToBroadcaster('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(f.artist)}', '${escapeAttr(f.album)}')">🎛️ הפעל אצל השדרן</button>` : ""}
               </div>
             </div>
@@ -3460,8 +3523,8 @@
             </span>
             <div class="row">
               <button class="secondary small" onclick="addFileToQueueByIndex(${i})">+ לתור</button>
-              <button class="ok small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}', ${i})">טען ל-A</button>
-              <button class="warn small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'B', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}', ${i})">טען ל-B</button>
+              <button class="ok small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}', ${i}, '${escapeAttr(f.streamUrl || "")}')">טען ל-A</button>
+              <button class="warn small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'B', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}', ${i}, '${escapeAttr(f.streamUrl || "")}')">טען ל-B</button>
               <button class="secondary small" onclick="playDriveFileByIndex(${i})">נגן בנגן</button>
               ${canSendToBroadcaster ? `<button class="ok small" onclick="sendDriveTrackToBroadcaster('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}')">🎛️ הפעל אצל השדרן</button>` : ""}
             </div>
@@ -3487,7 +3550,7 @@
       if (found) openFolder(found);
     }
 
-    function playAudioItem(streamUrl, fileId, fileName, artist = "לא ידוע", album = "לא ידוע") {
+    async function playAudioItem(streamUrl, fileId, fileName, artist = "לא ידוע", album = "לא ידוע") {
       ensureBroadcastMixerGraph();
       const audioEl = document.getElementById("driveAudioPlayer");
       const hintEl = document.getElementById("drivePlayerHint");
@@ -3498,8 +3561,7 @@
         `מנגן כעת: ${fileName} (זמר: ${cleanArtist}, אלבום: ${cleanAlbum})`;
       publishNowPlayingMeta(fileName, cleanArtist, cleanAlbum);
 
-      const extractedId = extractDriveFileId(fileId || streamUrl || "");
-      const directUrl = extractedId ? getDriveProxyStreamUrl(extractedId) : streamUrl;
+      const directUrl = await resolvePlayableMediaUrl(fileId, streamUrl);
 
       if (audioEl && directUrl) {
         audioEl.crossOrigin = "anonymous";
@@ -3509,7 +3571,7 @@
         audioEl.play().catch(() => {});
       }
       if (hintEl) {
-        hintEl.textContent = "השיר מוזרם דרך השרת ומחובר למיקסר השידור, לקו ימות המשיח ולמאזינים.";
+        hintEl.textContent = "השיר מוזרם ומחובר למיקסר השידור, לקו ימות המשיח ולמאזינים.";
       }
       syncOutgoingStreamToAllPeers();
     }
@@ -3551,25 +3613,30 @@
           reader.onload = () => {
             const resStr = String(reader.result || "");
             const commaIdx = resStr.indexOf(",");
-            resolve(commaIdx >= 0 ? resStr.slice(idx + 1) : resStr);
+            resolve(commaIdx >= 0 ? resStr.slice(commaIdx + 1) : resStr);
           };
           reader.onerror = () => reject(new Error("קריאת הקובץ נכשלה"));
           reader.readAsDataURL(file);
         });
 
-        const res = await fetch(`${SERVER_URL}/api/drive/upload`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            folderId,
-            fileName: file.name,
-            mimeType: file.type || "audio/mpeg",
-            base64,
-            artist,
-            album
-          })
-        });
-        const data = await res.json();
+        const payload = {
+          folderId,
+          fileName: file.name,
+          mimeType: file.type || "audio/mpeg",
+          base64,
+          artist,
+          album,
+          username: currentUser ? currentUser.username : "admin"
+        };
+
+        const data = String(APPS_SCRIPT_URL || "").trim()
+          ? await callAppsScript({ action: "upload_audio_file", ...payload })
+          : await (await fetch(`${SERVER_URL}/api/drive/upload`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            })).json();
+
         if (!data.success) {
           statusEl.textContent = data.error || "שגיאה בהעלאה לדרייב";
           statusEl.style.color = "#fca5a5";
@@ -3604,11 +3671,15 @@
       const folderName = document.getElementById("newSubFolderName").value.trim();
       const parentId = (activeFolderNode && activeFolderNode.id) || (driveRootData.personalFolder && driveRootData.personalFolder.id);
       if (!folderName || !parentId) return;
-      const data = await postWithFallback("/api/folders/subfolder", "/api/subfolder", {
-        parentFolderId: parentId,
-        folderName,
-        username: currentUser ? currentUser.username : ""
-      });
+
+      const data = String(APPS_SCRIPT_URL || "").trim()
+        ? await callAppsScript({ action: "create_subfolder", parentFolderId: parentId, folderName })
+        : await postWithFallback("/api/folders/subfolder", "/api/subfolder", {
+            parentFolderId: parentId,
+            folderName,
+            username: currentUser ? currentUser.username : ""
+          });
+
       if (data.success) {
         document.getElementById("newSubFolderName").value = "";
         loadDriveTree();
@@ -3630,26 +3701,30 @@
         return;
       }
 
-      const res = await fetch(`${SERVER_URL}/api/schedules/add`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requester: currentUser.username,
-          day,
-          startTime,
-          endTime,
-          broadcaster,
-          programTitle,
-          notes
-        })
-      });
-      const data = await res.json();
+      const payload = {
+        requester: currentUser.username,
+        day,
+        startTime,
+        endTime,
+        broadcaster,
+        programTitle,
+        notes
+      };
+
+      const data = String(APPS_SCRIPT_URL || "").trim()
+        ? await callAppsScript({ action: "add_schedule_slot", ...payload })
+        : await (await fetch(`${SERVER_URL}/api/schedules/add`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          })).json();
+
       if (data.success) {
         cachedSchedules = data.schedules || cachedSchedules;
-        document.getElementById("slotProgramTitle").value = "";
-        document.getElementById("slotNotes").value = "";
         renderAllScheduleViews();
         if (latestState) updateListenerLiveInfo(latestState);
+        document.getElementById("slotProgramTitle").value = "";
+        document.getElementById("slotNotes").value = "";
         alert("התוכנית נוספה ונשמרה ב-Google Sheets!");
       } else {
         alert(data.error || "שגיאה בהוספת התוכנית");
@@ -3658,12 +3733,15 @@
 
     async function deleteScheduleSlot(slotId) {
       if (!currentUser || currentUser.role !== "main_admin") return;
-      const res = await fetch(`${SERVER_URL}/api/schedules/delete`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requester: currentUser.username, slotId })
-      });
-      const data = await res.json();
+      const payload = { requester: currentUser.username, slotId };
+      const data = String(APPS_SCRIPT_URL || "").trim()
+        ? await callAppsScript({ action: "delete_schedule_slot", ...payload })
+        : await (await fetch(`${SERVER_URL}/api/schedules/delete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          })).json();
+
       if (data.success) {
         cachedSchedules = data.schedules || [];
         renderAllScheduleViews();
@@ -3674,14 +3752,28 @@
     }
 
     document.getElementById("btnSetTempQuota").addEventListener("click", async () => {
+      const roleType = document.getElementById("quotaRoleType").value;
+      const extraCount = Number(document.getElementById("quotaExtraCount").value || 1);
+      const durationMinutes = Number(document.getElementById("quotaDurationMin").value || 30);
+
+      if (String(APPS_SCRIPT_URL || "").trim()) {
+        const cfgKey = roleType === "broadcaster" ? "temp_broadcasters" : "temp_extra_producers";
+        await callAppsScript({
+          action: "set_config",
+          requester: currentUser.username,
+          key: cfgKey,
+          value: extraCount
+        });
+      }
+
       const res = await fetch(`${SERVER_URL}/api/quotas/temp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           requester: currentUser.username,
-          roleType: document.getElementById("quotaRoleType").value,
-          extraCount: Number(document.getElementById("quotaExtraCount").value || 1),
-          durationMinutes: Number(document.getElementById("quotaDurationMin").value || 30)
+          roleType,
+          extraCount,
+          durationMinutes
         })
       });
       const data = await res.json();
@@ -3689,33 +3781,39 @@
     });
 
     document.getElementById("btnCreateUser").addEventListener("click", async () => {
-      const res = await fetch(`${SERVER_URL}/api/users/create`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requester: currentUser.username,
-          newUsername: document.getElementById("newUserName").value.trim(),
-          newPassword: document.getElementById("newUserPass").value,
-          newRole: document.getElementById("newUserRole").value
-        })
-      });
-      const data = await res.json();
+      const payload = {
+        requester: currentUser.username,
+        newUsername: document.getElementById("newUserName").value.trim(),
+        newPassword: document.getElementById("newUserPass").value,
+        newRole: document.getElementById("newUserRole").value
+      };
+      const data = String(APPS_SCRIPT_URL || "").trim()
+        ? await callAppsScript({ action: "create_user", ...payload })
+        : await (await fetch(`${SERVER_URL}/api/users/create`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          })).json();
+
       alert(data.success ? "המשתמש נוצר!" : (data.error || "שגיאה"));
       if (data.success) loadUsersTable();
     });
 
     document.getElementById("btnDelCreateUser").addEventListener("click", async () => {
-      const res = await fetch(`${SERVER_URL}/api/users/create`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requester: currentUser.username,
-          newUsername: document.getElementById("delNewUser").value.trim(),
-          newPassword: document.getElementById("delNewPass").value,
-          newRole: document.getElementById("delNewRole").value
-        })
-      });
-      const data = await res.json();
+      const payload = {
+        requester: currentUser.username,
+        newUsername: document.getElementById("delNewUser").value.trim(),
+        newPassword: document.getElementById("delNewPass").value,
+        newRole: document.getElementById("delNewRole").value
+      };
+      const data = String(APPS_SCRIPT_URL || "").trim()
+        ? await callAppsScript({ action: "create_user", ...payload })
+        : await (await fetch(`${SERVER_URL}/api/users/create`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          })).json();
+
       alert(data.success ? "המשתמש נוצר!" : (data.error || "שגיאה"));
     });
 
@@ -3723,12 +3821,15 @@
 
     async function loadUsersTable() {
       if (!currentUser || currentUser.role !== "main_admin") return;
-      const res = await fetch(`${SERVER_URL}/api/users/list`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requester: currentUser.username })
-      });
-      const data = await res.json();
+      const payload = { requester: currentUser.username };
+      const data = String(APPS_SCRIPT_URL || "").trim()
+        ? await callAppsScript({ action: "list_users", ...payload })
+        : await (await fetch(`${SERVER_URL}/api/users/list`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          })).json();
+
       if (!data.success) return;
 
       cachedUsersList = data.users || [];
@@ -3766,12 +3867,15 @@
     }
 
     async function toggleUserPermission(targetUser, allowCreate) {
-      const res = await fetch(`${SERVER_URL}/api/users/permission`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requester: currentUser.username, targetUser, allowCreate })
-      });
-      const data = await res.json();
+      const payload = { requester: currentUser.username, targetUser, allowCreate };
+      const data = String(APPS_SCRIPT_URL || "").trim()
+        ? await callAppsScript({ action: "set_permission", ...payload })
+        : await (await fetch(`${SERVER_URL}/api/users/permission`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          })).json();
+
       if (data.success) loadUsersTable();
       else alert(data.error || "שגיאה");
     }
@@ -3914,13 +4018,29 @@
       inp.value = "";
     });
 
-    document.getElementById("btnEnterListener").addEventListener("click", () => {
+    document.getElementById("btnEnterListener").addEventListener("click", async () => {
       const name = document.getElementById("listenerName").value.trim() || "מאזין";
       document.getElementById("headerUserInfo").innerHTML = `<span>מאזין: <strong>${escapeHtml(name)}</strong></span>`;
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("staffScreen").classList.add("hidden");
       document.getElementById("listenerScreen").classList.remove("hidden");
       socket.emit("listener_join", { name });
+
+      if (String(APPS_SCRIPT_URL || "").trim()) {
+        try {
+          const [schedRes, recRes] = await Promise.all([
+            callAppsScript({ action: "list_schedules" }),
+            callAppsScript({ action: "list_drive_recordings" })
+          ]);
+          if (schedRes && schedRes.success && Array.isArray(schedRes.schedules)) {
+            cachedSchedules = schedRes.schedules;
+          }
+          if (recRes && recRes.success && Array.isArray(recRes.recordings)) {
+            driveRecordings = recRes.recordings;
+          }
+        } catch (_) {}
+      }
+
       renderAllScheduleViews();
       renderArchiveLists();
       renderPollViews(currentActivePoll);
