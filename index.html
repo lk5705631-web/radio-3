@@ -3,1058 +3,187 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>רדיו שמעון - אולפן שידור, וידאו מפוצל, שליטת מפיק וחיבור ימות המשיח</title>
+  <title>רדיו שמעון — 1. ניהול שידור</title>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jssip@3.10.1/dist/jssip.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-2: #0b1220;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --border: #334155;
+      --bg: #0f172a; --card: #1e293b; --card-2: #0b1220; --text: #f8fafc;
+      --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b;
+      --danger: #ef4444; --border: #334155;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    header {
-      background: var(--card-2);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .badge {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      display: inline-block;
-    }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { background: var(--card-2); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; display: inline-block; }
     .b-live { background: rgba(34,197,94,.2); color: #86efac; border: 1px solid var(--ok); }
     .b-off { background: rgba(148,163,184,.15); color: var(--muted); border: 1px solid var(--border); }
-    .b-stop { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid var(--danger); }
-    .container { max-width: 1380px; margin: 18px auto; padding: 0 16px; }
+    .b-warn { background: rgba(245,158,11,.2); color: #fde68a; border: 1px solid var(--warn); }
+    .container { max-width: 1360px; margin: 18px auto; padding: 0 16px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 8px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 8px; }
-    .grid-6 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 10px; }
+    .grid-6 { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 12px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-    h2, h3 { margin: 0 0 12px 0; font-size: 18px; }
+    .panel { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    h2, h3 { margin: 0 0 10px 0; font-size: 18px; }
     h3 { font-size: 15px; color: var(--accent); }
-    input, select, textarea, button {
-      font-family: inherit;
-      font-size: 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      padding: 8px 12px;
-    }
-    input[type="text"], input[type="password"], input[type="number"], input[type="time"], select, textarea {
-      background: var(--card-2);
-      color: var(--text);
-      width: 100%;
-      margin-bottom: 8px;
-    }
-    input[type="color"] {
-      width: 100%;
-      height: 36px;
-      padding: 2px;
-      background: var(--card-2);
-      cursor: pointer;
-      margin-bottom: 8px;
-    }
-    input[type="range"] {
-      width: 100%;
-      cursor: pointer;
-      accent-color: var(--accent);
-    }
+    input, select, button { font-family: inherit; font-size: 14px; border-radius: 8px; border: 1px solid var(--border); padding: 8px 12px; }
+    input[type="text"], input[type="password"], select { background: var(--card-2); color: var(--text); width: 100%; margin-bottom: 8px; }
     button { background: var(--accent); color: #062033; font-weight: 700; cursor: pointer; border: none; margin: 3px; }
     button:hover { filter: brightness(1.08); }
     button.secondary { background: #334155; color: var(--text); }
     button.ok { background: var(--ok); color: #052e16; }
     button.warn { background: var(--warn); color: #271500; }
     button.danger { background: var(--danger); color: #fff; }
-    button.small { padding: 4px 9px; font-size: 12px; }
+    button.small { padding: 5px 10px; font-size: 12px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .folder-top-bar {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .line-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .chat-box { height: 180px; overflow-y: auto; background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
-    .chat-msg { margin-bottom: 6px; font-size: 14px; }
     .muted { color: var(--muted); font-size: 13px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; }
     .hidden { display: none; }
-    .item-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      border-right: 3px solid var(--accent);
-      margin: 6px 0;
-      background: var(--card-2);
-      border-radius: 6px;
-    }
-    .desktop-shell {
-      background: radial-gradient(circle at top right, rgba(56,189,248,0.12), rgba(11,18,32,0.96));
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      margin-top: 12px;
-    }
-    .mixer-deck {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .role-banner {
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: 10px;
-      padding: 10px 14px;
-      margin-top: 10px;
-      font-size: 14px;
-    }
-    .program-box {
-      background: rgba(34, 197, 94, 0.08);
-      border: 1px solid rgba(34, 197, 94, 0.35);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-top: 10px;
-    }
-    .yemot-box {
-      background: rgba(245, 158, 11, 0.08);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 16px;
-    }
-    .drive-player-box {
-      padding: 12px;
-      border-radius: 10px;
-      background: var(--card);
-      border: 1px solid var(--border);
-    }
-    .local-audio-player {
-      width: 100%;
-      height: 54px;
-      min-height: 54px;
-      display: block;
-    }
-    .meter-track {
-      height: 10px;
-      background: #020617;
-      border-radius: 999px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      margin-top: 6px;
-    }
-    .meter-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444);
-      transition: width 80ms linear;
-    }
-    .active-slot-row {
-      background: rgba(34, 197, 94, 0.14);
-    }
-    .poll-bar-bg {
-      background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      height: 12px;
-      overflow: hidden;
-      margin-top: 4px;
-    }
-    .poll-bar-fill {
-      height: 100%;
-      background: var(--accent);
-      transition: width 200ms ease;
-    }
-
-    .video-stage {
-      position: relative;
-      width: 100%;
-      min-height: 280px;
-      max-height: 440px;
-      background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      display: grid;
-      grid-template-columns: 1fr;
-    }
-    .video-stage.split-mode {
-      grid-template-columns: 1fr 1fr;
-    }
-    .video-pane {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      min-height: 280px;
-      background: #020617;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-    .video-stage.split-mode .video-pane:first-child {
-      border-left: 2px solid var(--accent);
-    }
-    .stage-media {
-      width: 100%;
-      height: 100%;
-      max-height: 440px;
-      object-fit: cover;
-      display: block;
-    }
-    .filter-grayscale { filter: grayscale(100%); }
-    .filter-contrast { filter: contrast(145%) saturate(120%); }
-    .filter-night { filter: brightness(78%) hue-rotate(190deg) saturate(135%); }
-    .mirrored { transform: scaleX(-1); }
-
-    .live-overlay-item {
-      position: absolute;
-      z-index: 20;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 15px;
-      line-height: 1.3;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
-      pointer-events: none;
-      max-width: 65%;
-      word-break: break-word;
-    }
-    .draft-overlay-marker {
-      position: absolute;
-      z-index: 25;
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px dashed #38bdf8;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: grab;
-      user-select: none;
-      max-width: 60%;
-    }
+    .item-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; background: var(--card-2); border-right: 3px solid var(--accent); border-radius: 8px; margin: 6px 0; }
+    .chat-box { height: 170px; overflow-y: auto; background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+    video { width: 100%; max-height: 240px; background: #020617; border-radius: 8px; border: 1px solid var(--border); }
   </style>
 </head>
 <body>
   <header>
     <div class="row">
-      <strong>רדיו שמעון</strong>
-      <span id="connStatus" class="badge b-off">מתחבר לשרת...</span>
-      <span id="broadcastStatus" class="badge b-live">שידור פעיל</span>
-      <span id="videoStatusBadge" class="badge b-off">וידאו אולפן: כבוי</span>
-      <span id="yemotHeaderBadge" class="badge b-off">קו ימות המשיח: מנותק</span>
+      <strong>רדיו שמעון — 1. ניהול שידור</strong>
+      <span id="connStatus" class="badge b-off">מתחבר...</span>
+      <span id="coBroadcastersBadge" class="badge b-off">שדרנים משדרים: 0</span>
+      <span id="staffOnlyBadge" class="badge b-off hidden">מצלמת אולפן: כבויה | ימות המשיח: מנותק</span>
     </div>
-    <div class="row" id="headerUserInfo">
-      <span class="muted">לא מחובר</span>
-    </div>
+    <div id="headerUser" class="muted">לא מחובר</div>
   </header>
 
   <div class="container">
-    <div id="loginScreen" class="grid-2">
-      <div class="card">
-        <h2>כניסת צוות (מנהל ראשי / מנהל / מפיק / שדרן)</h2>
-        <label class="muted">שם משתמש</label>
-        <input id="loginUser" type="text" placeholder="לדוגמה: admin" />
-        <label class="muted">סיסמה</label>
-        <input id="loginPass" type="password" placeholder="סיסמה" />
-        <label class="muted">מצב כניסה רצוי</label>
-        <select id="loginDesiredMode">
-          <option value="NOT_BROADCASTING">מצב לא משדר</option>
-          <option value="LIVE">מצב משדר (לפי מכסה)</option>
-        </select>
-        <button id="btnStaffLogin" class="ok">התחבר לצוות</button>
-        <div id="loginError" class="muted" style="color:#fca5a5; margin-top:8px;"></div>
-      </div>
-
-      <div class="card">
-        <h2>כניסת מאזין לאתר</h2>
-        <p class="muted">האזנה או צפייה באולפן החי (תצוגה רגילה או מפוצלת, סרטונים וכיתובים חיים), הצבעה בסקרים, האזנה להקלטות ובקשת עלייה לשידור.</p>
-        <label class="muted">השם שלך</label>
-        <input id="listenerName" type="text" placeholder="לדוגמה: דני" />
-        <label class="muted">נושא השיחה</label>
-        <input id="listenerTopic" type="text" placeholder="לדוגמה: דרישת שלום ומעברון" />
-        <button id="btnEnterListener" class="ok">כניסה למסך מאזין</button>
-      </div>
+    <div id="loginScreen" class="card" style="max-width:520px; margin:24px auto;">
+      <h2>כניסת צוות — ניהול שידור</h2>
+      <p class="muted">למנהל ראשי, מנהל, מפיק ושדרן בלבד (מאזינים נכנסים לאתר המאזינים).</p>
+      <label class="muted">שם משתמש</label>
+      <input id="loginUser" type="text" placeholder="שם משתמש (למשל admin)" />
+      <label class="muted">סיסמה</label>
+      <input id="loginPass" type="password" placeholder="סיסמה" />
+      <label class="muted">מצב כניסה</label>
+      <select id="loginDesiredMode">
+        <option value="LIVE">כניסה לשידור (שידור משותף / חי)</option>
+        <option value="NOT_BROADCASTING">כניסה לניהול והאזנה פנימית</option>
+      </select>
+      <button id="btnLogin" class="ok">התחבר</button>
+      <div id="loginErr" class="muted" style="color:#fca5a5; margin-top:8px;"></div>
     </div>
 
-    <div id="listenerScreen" class="hidden">
-      <div class="grid-2">
-        <div class="card">
-          <h2>האזנה וצפייה באולפן החי</h2>
-          <p id="listenerBroadcastBanner" class="badge b-live">השידור פעיל</p>
-
-          <div class="line-box" style="margin-top:10px;">
-            <div id="listenerCurrentBroadcaster" style="font-weight:700;">בשידור כרגע: אין שדרן פעיל</div>
-            <div id="listenerCurrentProgram" style="margin-top:4px; color:#38bdf8; font-weight:600;">תוכנית משודרת כעת: לא מוגדרת תוכנית לשעה זו</div>
-            <div id="listenerNowPlaying" style="margin-top:6px; color:#86efac; font-weight:700;">שיר מתנגן כרגע: אין שיר פעיל</div>
-            <div id="listenerArtistInfo" style="margin-top:4px; color:#e2e8f0;">זמר: לא ידוע</div>
-            <div id="listenerAlbumInfo" style="margin-top:2px; color:#cbd5e1;">אלבום: לא ידוע</div>
-            <div id="listenerLastFx" style="margin-top:4px; color:#fde68a; font-size:13px;"></div>
-          </div>
-
-          <div class="line-box" style="margin-top:10px;">
-            <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-              <strong>במת וידאו ושידור למאזין</strong>
-              <div class="row">
-                <select id="listenerViewMode" style="width:auto; margin:0; padding:4px 8px; font-size:12px;">
-                  <option value="auto">מצב אוטומטי / מפוצל לפי אולפן</option>
-                  <option value="compact">תמונה מוקטנת (חיסכון בנתונים)</option>
-                  <option value="audio_only">אודיו בלבד (הסתר וידאו)</option>
-                </select>
-              </div>
-            </div>
-
-            <div id="listenerVideoStage" class="video-stage">
-              <div id="listenerLiveOverlaysLayer"></div>
-
-              <div id="listenerStudioPane" class="video-pane">
-                <video id="listenerStudioVideo" autoplay playsinline controls class="stage-media hidden"></video>
-                <div id="listenerVideoPlaceholder" class="muted">אין שידור וידאו/סרטון פעיל כרגע (אודיו בלבד).</div>
-              </div>
-
-              <div id="listenerClipPane" class="video-pane hidden">
-                <video id="listenerClipVideo" autoplay playsinline controls class="stage-media"></video>
-              </div>
-            </div>
-          </div>
-
-          <div style="margin-top:10px;">
-            <audio id="remoteBroadcastAudio" controls autoplay playsinline style="width:100%; height:54px;"></audio>
-          </div>
-          <p id="listenerCallStatus" class="muted" style="margin-top:10px;">סטטוס שיחה: ממתין</p>
-          <p id="listenerMicStatus" class="muted" style="margin-top:4px;">מיקרופון שיחה: כבוי</p>
-          <div class="row" style="margin-top:10px;">
-            <button id="btnStartListening" class="ok">התחל האזנה / צפייה</button>
-            <button id="btnRequestCall" class="warn">בקש לעלות לקו שידור</button>
-            <button id="btnListenerStartMic" class="ok">הפעל מיקרופון לשיחה</button>
-            <button id="btnListenerToggleMute" class="secondary">השתק / פתח מיקרופון שיחה</button>
-            <button id="btnHangupListener" class="danger">נתק שיחה</button>
-            <button id="btnExitListener" class="secondary">יציאה</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>סקר חי והצבעות מאזינים</h2>
-          <div id="listenerPollBox" class="line-box" style="margin-bottom:14px;">
-            <div class="muted">אין כרגע סקר פעיל באולפן.</div>
-          </div>
-
-          <h2>צ'אט מאזינים</h2>
-          <div id="listenerChatBox" class="chat-box"></div>
-          <div class="row">
-            <input id="listenerChatInput" type="text" placeholder="כתוב הודעה לצוות..." style="flex:1; margin:0;" />
-            <button id="btnSendListenerChat">שלח</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>הקלטות ושידורים שמורים (באולפן וב-Google Drive)</h2>
-        <div id="listenerArchiveList" class="muted">אין הקלטות שמורות כרגע.</div>
-      </div>
-
-      <div class="card">
-        <h2>לוח השידורים והתוכניות (לפי ימים ושעות)</h2>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>יום</th>
-                <th>שעות</th>
-                <th>שם התוכנית</th>
-                <th>שדרן</th>
-                <th>פרטים</th>
-              </tr>
-            </thead>
-            <tbody id="listenerScheduleTableBody">
-              <tr><td colspan="5" class="muted">אין תוכניות בלוח השידורים כרגע</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div id="staffScreen" class="hidden">
+    <div id="appScreen" class="hidden">
       <div class="card">
         <div class="row" style="justify-content:space-between;">
           <div class="row">
-            <span id="myRoleBadge" class="badge b-live">תפקיד</span>
-            <span id="myModeBadge" class="badge b-off">מצב: לא משדר</span>
-            <button id="btnToggleMyMode" class="warn">החלף מצב משדר / לא משדר</button>
-            <button id="btnStartMic" class="ok">הפעל מיקרופון ושידור</button>
-            <button id="btnToggleMicMute" class="secondary">השתק / פתח מיקרופון</button>
-            <button id="btnStartCamera" class="secondary">מצלמת אולפן</button>
-            <button id="btnShareScreen" class="secondary">שתף מסך</button>
-            <button id="btnStopVideo" class="danger small">כבה וידאו/מסך</button>
-            <button id="btnSelfMonitor" class="secondary">ניטור עצמי באוזניות: כבוי</button>
-            <button id="btnStopBroadcast" class="danger hidden">עצור שידור ראשי</button>
-            <button id="btnResumeBroadcast" class="ok hidden">הפעל שידור ראשי</button>
+            <span id="roleBadge" class="badge b-live">תפקיד</span>
+            <span id="modeBadge" class="badge b-off">מצב</span>
+            <button id="btnToggleCoAir" class="ok">הצטרף / צא משידור משותף</button>
+            <button id="btnStartMic" class="ok">הפעל מיקרופון</button>
+            <button id="btnToggleMute" class="secondary">השתק / פתח מיקרופון</button>
+            <button id="btnStartCam" class="secondary">מצלמת אולפן</button>
+            <button id="btnShareWindow" class="secondary">שתף מסך / חלון מוזיקה</button>
+            <button id="btnStopMedia" class="danger small">כבה מצלמה/שיתוף</button>
           </div>
           <button id="btnLogout" class="secondary">התנתק</button>
         </div>
-        <div id="roleFocusBanner" class="role-banner"></div>
 
-        <div id="myAssignedProgramBox" class="program-box">
-          <div style="font-weight:700; color:#86efac; margin-bottom:6px;">התוכניות והשעות שלי בלוח השידורים:</div>
-          <div id="myScheduleSlotsList" class="muted">לא הוגדרו לך שעות שידור כרגע</div>
-        </div>
-
-        <div class="yemot-box" style="margin-top:12px;">
-          <div class="row" style="justify-content:space-between;">
-            <h3 style="color:#fbbf24; margin:0;">☎️ חיבור שמע ועלייה לשידור מקו ימות המשיח (SIP / WSS)</h3>
-            <span id="yemotSipStatusBadge" class="badge b-off">מנותק מימות המשיח</span>
-          </div>
-          <p class="muted" style="margin:6px 0 10px 0;">
-            חיבור ישיר מהדפדפן לקו <strong>0772262475</strong> (שלוחה <strong>600</strong>).
-            הקפד שבהגדרות השלוחה בימות המשיח מסומן <strong>WSS (חייגן ישיר בדפדפן)</strong> ולא UDP.
-          </p>
-
-          <div class="grid-4">
-            <div>
-              <label class="muted">שרת SIP</label>
-              <input id="yemotSipServer" type="text" value="sip.yemot.co.il" style="margin-bottom:0;" />
-            </div>
-            <div>
-              <label class="muted">שם משתמש (מערכת=שלוחה)</label>
-              <input id="yemotSipUser" type="text" value="0772262475=5" style="margin-bottom:0;" />
-            </div>
-            <div>
-              <label class="muted">סיסמת שלוחה</label>
-              <input id="yemotSipPass" type="password" value="16aGEbUwnUtdRQgoJmnSplMC3" style="margin-bottom:0;" />
-            </div>
-            <div>
-              <label class="muted">יעד לחיוג / שלוחת שידור</label>
-              <input id="yemotDialTarget" type="text" value="600" placeholder="600 או מספר יעד" style="margin-bottom:0;" />
-            </div>
-          </div>
-
-          <div class="row" style="margin-top:10px;">
-            <button id="btnYemotConnect" class="ok">התחבר לקו ימות המשיח</button>
-            <button id="btnYemotDisconnect" class="secondary small">נתק מרכזיה</button>
-            <button id="btnYemotCallOut" class="warn">חייג לשלוחה / קו שידור</button>
-            <button id="btnYemotAnswer" class="ok hidden">📞 ענה לשיחה נכנסת מימות המשיח</button>
-            <button id="btnYemotSendToAir" class="ok">📡 העבר מאזין ימות המשיח לשידור (חיבור למיקסר)</button>
-            <button id="btnYemotMuteInAir" class="secondary">השתק קו בשידור (סינון פרטי עם מפיק)</button>
-            <button id="btnYemotHangup" class="danger small">נתק שיחה בקו</button>
-          </div>
-
-          <div class="row" style="margin-top:8px;">
-            <label style="font-size:13px; margin:0;">
-              <input id="chkYemotFeedBroadcast" type="checkbox" checked style="width:auto; margin:0 0 0 6px;" />
-              הזרם את שמע האולפן (מיקסר + שירים) אל קו ימות המשיח
-            </label>
-            <span id="yemotCallInfoText" class="muted">ממתין לחיבור...</span>
-          </div>
-          <audio id="yemotRemoteAudio" autoplay playsinline style="display:none;"></audio>
-        </div>
-
-        <div class="line-box" style="margin-top:12px;">
-          <h3>הקלטת שידור, שמירה קבועה ל-Drive וארכיון</h3>
-          <input id="recordingTitleInput" type="text" placeholder="שם להקלטה (לדוגמה: תוכנית ערב - מוצאי שבת)" />
-          <div class="row">
-            <button id="btnStartRecording" class="danger">התחל הקלטה</button>
-            <button id="btnStopRecording" class="secondary">סיים הקלטה</button>
-            <button id="btnSaveRecordingToDrive" class="ok">שמור הקלטה ל-Google Drive</button>
-            <button id="btnRefreshRecordings" class="secondary small">רענן הקלטות דרייב</button>
-          </div>
-          <div id="recordingStatusText" class="muted" style="margin-top:6px;">מצב הקלטה: כבוי</div>
-          <div id="staffArchiveList" style="margin-top:8px;" class="muted">אין הקלטות עדיין.</div>
-        </div>
-
-        <div class="grid-2" style="margin-top:12px; margin-bottom:8px;">
-          <div class="line-box">
-            <h3>פאד סאונד ואפקטים חי (Soundboard)</h3>
+        <div class="grid-2" style="margin-top:12px; margin-bottom:0;">
+          <div class="panel">
+            <h3>🎙️ שידור משותף לכמה שדרנים + דיבור אחד עם השני</h3>
+            <p class="muted" style="margin-top:-4px;">כמה שדרנים יכולים לשדר יחד. בלחיצה על "דיבור אחד עם השני" מדברים פנימית בין השדרנים/צוות בלי לעלות לאוויר למאזינים.</p>
             <div class="row">
-              <button class="warn small" onclick="playSoundEffect('applause', '👏 מחיאות כפיים')">👏 מחיאות כפיים</button>
-              <button class="warn small" onclick="playSoundEffect('drumroll', '🥁 תופים / מתח')">🥁 תופים</button>
-              <button class="warn small" onclick="playSoundEffect('jingle', '📻 ג׳ינגל רדיו שמעון')">📻 ג׳ינגל שידור</button>
-              <button class="warn small" onclick="playSoundEffect('chime', '🔔 צלצול פתיחה')">🔔 צלצול</button>
-              <button class="warn small" onclick="playSoundEffect('fanfare', '🎺 פתיח חגיגי')">🎺 פתיח</button>
-              <button class="warn small" onclick="playSoundEffect('whoosh', '⚡ מעבר מהיר')">⚡ מעבר</button>
+              <button id="btnTalkTogether" class="warn">🗣️ דיבור אחד עם השני</button>
+              <span id="intercomBadge" class="badge b-off">שיח פנימי: כבוי</span>
             </div>
-            <div id="soundboardStatus" class="muted" style="margin-top:8px;">לחץ על אפקט להשמעה במיקסר ובשידור למאזינים.</div>
+            <div id="coBroadcastersList" class="muted" style="margin-top:8px;">אין שדרנים משדרים כרגע.</div>
           </div>
 
-          <div class="line-box">
-            <h3>אקולייזר (EQ) ואפקט הד (Echo) למיקרופון</h3>
-            <div class="grid-3">
-              <div>
-                <label class="muted">בס (Bass): <span id="eqBassVal">0dB</span></label>
-                <input id="eqBass" type="range" min="-12" max="12" value="0" />
-              </div>
-              <div>
-                <label class="muted">מיד (Mid): <span id="eqMidVal">0dB</span></label>
-                <input id="eqMid" type="range" min="-12" max="12" value="0" />
-              </div>
-              <div>
-                <label class="muted">טרבל (Treble): <span id="eqTrebleVal">0dB</span></label>
-                <input id="eqTreble" type="range" min="-12" max="12" value="0" />
-              </div>
-            </div>
-            <div class="row" style="margin-top:4px;">
-              <label style="font-size:13px; margin:0;">
-                <input id="chkMicEcho" type="checkbox" style="width:auto; margin:0 0 0 6px;" />
-                הד קל למיקרופון (Echo)
-              </label>
-              <button id="btnResetEq" class="secondary small">אפס EQ</button>
-            </div>
-          </div>
-        </div>
-
-        <audio id="selfMonitorAudio" autoplay playsinline style="display:none;"></audio>
-        <div id="micStatusText" class="muted" style="margin-top:6px;">מיקרופון כבוי</div>
-        <div id="quotaSummary" class="muted"></div>
-      </div>
-
-      <div id="producerRemoteMirrorBox" class="card hidden">
-        <div class="row" style="justify-content:space-between;">
-          <h2>🎛️ עמדת שליטת מפיק על מסך השדרן</h2>
-          <div class="row">
-            <select id="producerTargetBroadcasterSelect" style="width:auto; margin:0;">
-              <option value="">בחר שדרן לשליטה...</option>
-            </select>
-            <button id="btnRequestBroadcasterScreenView" class="warn small">👁️ צפה בשיתוף מסך של השדרן</button>
-          </div>
-        </div>
-        <p class="muted">
-          כל שיר שתפעיל מדרייב עם כפתור <strong>"הפעל אצל השדרן"</strong>, או אפקט/כיתוב שתשלח מכאן — יופעל אצל השדרן כאילו הוא לחץ בעצמו ויופיע למאזינים על שמו.
-        </p>
-        <div class="row" style="margin-bottom:10px;">
-          <button class="warn small" onclick="sendProducerCommandToBroadcaster('play_fx', { fxKey: 'jingle', fxLabel: '📻 ג׳ינגל רדיו שמעון' })">הפעל ג׳ינגל אצל השדרן</button>
-          <button class="warn small" onclick="sendProducerCommandToBroadcaster('play_fx', { fxKey: 'applause', fxLabel: '👏 מחיאות כפיים' })">הפעל מחיאות כפיים אצל השדרן</button>
-          <button class="secondary small" onclick="sendProducerCommandToBroadcaster('stop_decks', {})">עצור נגנים אצל השדרן</button>
-          <button class="ok small" onclick="sendProducerCommandToBroadcaster('push_overlays', { liveOverlays: draftOverlays })">עדכן כיתובים אצל השדרן</button>
-        </div>
-        <div id="producerBroadcasterScreenPane" class="video-stage hidden" style="min-height:220px;">
-          <div class="video-pane">
-            <video id="producerWatchingBroadcasterVideo" autoplay playsinline muted controls class="stage-media"></video>
-          </div>
-        </div>
-      </div>
-
-      <div id="videoStudioSection" class="card">
-        <h2>אזור וידאו נפרד — הגדרות וידאו, תצוגה מפוצלת, סרטונים מדרייב ושכבת כיתובים חיה</h2>
-
-        <div class="grid-2" style="margin-bottom:12px;">
-          <div class="line-box">
-            <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-              <h3>במת אולפן (תצוגה מקדימה / מפוצלת)</h3>
-            </div>
-
-            <div id="staffVideoStage" class="video-stage">
-              <div id="staffDraftOverlaysLayer"></div>
-
-              <div class="video-pane">
-                <video id="staffStudioPreview" autoplay playsinline muted class="stage-media"></video>
-              </div>
-              <div id="staffClipPane" class="video-pane hidden">
-                <video id="staffClipVideo" autoplay playsinline controls class="stage-media"></video>
-              </div>
-            </div>
-
-            <div class="meter-track"><div id="masterLevelBar" class="meter-fill"></div></div>
-            <div class="muted" style="margin-top:4px;">מד עוצמת שידור חי — ניתן לגרור כיתובים בתצוגה המקדימה ולהעלות לשידור בלחיצה</div>
-          </div>
-
-          <div class="line-box">
-            <h3>הגדרות וידאו, תצוגה מפוצלת ופילטרים</h3>
-            <div class="grid-2" style="margin-bottom:6px;">
-              <div>
-                <label class="muted">פריסת תצוגה</label>
-                <select id="videoLayoutMode">
-                  <option value="single">תצוגה רגילה (חלון אחד)</option>
-                  <option value="split">תצוגה מפוצלת (אולפן + סרטון מדרייב)</option>
-                </select>
-              </div>
-              <div>
-                <label class="muted">ווליום ראשי בשידור</label>
-                <select id="primaryAudioSource">
-                  <option value="mixer">מיקסר האודיו / מיקרופון / שירים</option>
-                  <option value="video">אודיו של הסרטון / וידאו</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid-3" style="margin-bottom:6px;">
-              <div>
-                <label class="muted">איכות / רזולוציה</label>
-                <select id="videoQualitySelect">
-                  <option value="360p">360p (חסכוני)</option>
-                  <option value="720p" selected>720p (HD)</option>
-                  <option value="1080p">1080p (Full HD)</option>
-                </select>
-              </div>
-              <div>
-                <label class="muted">קצב פריימים (FPS)</label>
-                <select id="videoFpsSelect">
-                  <option value="15">15 FPS</option>
-                  <option value="24" selected>24 FPS</option>
-                  <option value="30">30 FPS</option>
-                </select>
-              </div>
-              <div>
-                <label class="muted">פילטר חזותי</label>
-                <select id="videoFilterSelect">
-                  <option value="none">רגיל</option>
-                  <option value="grayscale">שחור-לבן</option>
-                  <option value="contrast">ניגודיות גבוהה</option>
-                  <option value="night">מצב לילה</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="row" style="margin-top:6px;">
-              <label style="font-size:13px; margin:0;">
-                <input id="chkMirrorCamera" type="checkbox" style="width:auto; margin:0 0 0 6px;" />
-                היפוך מראה (Mirror) למצלמת שדרן
-              </label>
-              <button id="btnApplyVideoSettings" class="ok small">החל הגדרות וידאו</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="line-box" style="margin-bottom:12px;">
-          <div class="row" style="justify-content:space-between;">
-            <h3>תיקיית סרטונים מיוחדת ב-Google Drive (סרטונים_לשידור)</h3>
-            <button id="btnRefreshDriveVideos" class="secondary small">רענן סרטונים מהדרייב</button>
-          </div>
-          <div class="row" style="margin-bottom:8px;">
-            <input id="driveVideoUploadInput" type="file" accept="video/*" style="flex:1; margin:0; background:var(--card); color:var(--text);" />
-            <button id="btnUploadVideoToDrive" class="ok small">העלה סרטון לתיקיית הסרטונים בדרייב</button>
-            <button id="btnStopClipPlayback" class="danger small">עצור סרטון</button>
-          </div>
-          <div id="videoUploadStatus" class="muted" style="margin-bottom:6px;"></div>
-          <div id="driveVideosList" class="muted">טוען סרטונים מתיקיית סרטונים_לשידור...</div>
-        </div>
-
-        <div class="line-box">
-          <h3>שכבת כיתובים חיה על גבי הווידאו (מוצג למאזינים רק בלחיצת "הפעל / עדכן בשידור")</h3>
-          <p class="muted" style="margin-top:-6px;">הקלד כיתוב, בחר מיקום (X/Y באחוזים או כפתור מיקום מהיר), צבע אותיות וצבע רקע — המאזינים לא רואים זאת עד שתלחץ על הכפתור.</p>
-
-          <div class="grid-4">
-            <div>
-              <label class="muted">טקסט הכיתוב</label>
-              <input id="overlayTextInput" type="text" placeholder="לדוגמה: שידור חי — רדיו שמעון" style="margin-bottom:0;" />
-            </div>
-            <div>
-              <label class="muted">מיקום אופקי (X: 0–90%)</label>
-              <input id="overlayXInput" type="number" min="0" max="90" value="10" style="margin-bottom:0;" />
-            </div>
-            <div>
-              <label class="muted">מיקום אנכי (Y: 0–90%)</label>
-              <input id="overlayYInput" type="number" min="0" max="90" value="80" style="margin-bottom:0;" />
-            </div>
-            <div>
-              <label class="muted">מיקום מהיר</label>
-              <select id="overlayPresetPos" style="margin-bottom:0;">
-                <option value="custom">לפי X/Y או גרירה</option>
-                <option value="top_right">למעלה מימין (10, 8)</option>
-                <option value="top_left">למעלה משמאל (65, 8)</option>
-                <option value="bottom_right">למטה מימין (10, 82)</option>
-                <option value="bottom_left">למטה משמאל (65, 82)</option>
-                <option value="center">מרכז המסך (35, 45)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid-3" style="margin-top:6px;">
-            <div>
-              <label class="muted">צבע אותיות</label>
-              <input id="overlayTextColor" type="color" value="#ffffff" style="margin-bottom:0;" />
-            </div>
-            <div>
-              <label class="muted">צבע רקע</label>
-              <input id="overlayBgColor" type="color" value="#0f172a" style="margin-bottom:0;" />
-            </div>
-            <div class="row" style="align-items:flex-end;">
-              <button id="btnAddDraftOverlay" class="secondary small">+ הוסף כיתוב לטיוטה</button>
-              <button id="btnPushOverlaysLive" class="ok small">📡 הפעל / עדכן כיתובים בשידור</button>
-              <button id="btnClearLiveOverlays" class="danger small">הסתר כיתובים מהמאזינים</button>
-            </div>
-          </div>
-
-          <div id="draftOverlaysList" style="margin-top:10px;" class="muted">אין כיתובים בטיוטה כרגע.</div>
-          <div id="liveOverlaysSummary" class="muted" style="margin-top:6px; color:#86efac;"></div>
-        </div>
-      </div>
-
-      <div id="studioMediaSection" class="card">
-        <h2>תיקיות, חיפוש מהיר, תור שירים חכם ומיקסר אולפן (כולל הפעלה אצל השדרן)</h2>
-
-        <div class="folder-top-bar">
-          <div class="row">
-            <button id="btnFolderBack" class="warn">⬅ חזור תיקייה אחת אחורה</button>
-            <button id="btnGoPersonalRoot" class="secondary">תיקייה אישית</button>
-            <button id="btnGoPublicRoot" class="secondary">תיקייה ציבורית</button>
-            <button id="btnRefreshDrive" class="ok">רענן תיקיות</button>
-          </div>
-          <div id="currentFolderPath" style="font-weight:700; color:#38bdf8;">תיקייה נוכחית: -</div>
-        </div>
-
-        <div class="row" style="margin-bottom:10px;">
-          <input id="driveSearchInput" type="text" placeholder="🔍 חיפוש מהיר לפי שם שיר, זמר או אלבום בכל התיקיות..." style="flex:1; margin:0;" />
-          <button id="btnClearSearch" class="secondary small">נקה חיפוש</button>
-        </div>
-
-        <div class="row" style="margin-bottom:12px;">
-          <input id="newSubFolderName" type="text" placeholder="שם תיקייה חדשה בתיקייה הנוכחית..." style="flex:1; margin:0;" />
-          <button id="btnCreateSubFolder">צור תיקייה בדרייב</button>
-        </div>
-
-        <div class="line-box" style="margin-bottom:12px;">
-          <h3>שמירת קובץ משותף ב-Google Drive (לפי התיקייה שבחרת)</h3>
-          <div class="grid-3">
-            <div>
-              <label class="muted">תיקיית יעד בדרייב</label>
-              <select id="uploadTargetFolderSelect" style="margin-bottom:0;"></select>
-            </div>
-            <div>
-              <label class="muted">שם זמר (אופציונלי — ברירת מחדל: לא ידוע)</label>
-              <input id="trackArtistInput" type="text" placeholder="למשל: מוטי שטיינמץ (או השאר ריק)" style="margin-bottom:0;" />
-            </div>
-            <div>
-              <label class="muted">שם אלבום (אופציונלי — ברירת מחדל: לא ידוע)</label>
-              <input id="trackAlbumInput" type="text" placeholder="למשל: קול הנשמה (או השאר ריק)" style="margin-bottom:0;" />
-            </div>
-          </div>
-          <div class="row" style="margin-top:8px;">
-            <input id="driveUploadFileInput" type="file" accept="audio/*" style="flex:1; margin:0; background:var(--card); color:var(--text);" />
-            <button id="btnUploadSharedToDrive" class="ok">שמור ושתף בדרייב</button>
-          </div>
-          <div id="driveUploadStatus" class="muted" style="margin-top:6px;"></div>
-        </div>
-
-        <div class="drive-player-box" style="margin-bottom:12px;">
-          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-            <div id="nowPlayingLabel" style="font-weight:700;">בחר קובץ מהתיקייה או מתור השירים (או טען ל-Deck A / Deck B)</div>
-            <button id="btnClearNowPlaying" class="secondary small">אפס תצוגת שיר למאזינים</button>
-          </div>
-          <audio id="driveAudioPlayer" controls crossorigin="anonymous" class="local-audio-player"></audio>
-          <div id="drivePlayerHint" class="muted" style="margin-top:8px;"></div>
-        </div>
-
-        <div id="driveBrowserList" class="muted">לחץ על "רענן תיקיות" לטעינת תיקיות ושירים מהדרייב.</div>
-
-        <div class="line-box" style="margin-top:12px;">
-          <div class="row" style="justify-content:space-between;">
-            <h3>תור שירים חכם לשידור (Playlist Queue)</h3>
+          <div class="panel">
+            <h3>☎️ ימות המשיח (חיבור אוטומטי ללא שדות SIP/סיסמה)</h3>
+            <p class="muted" style="margin-top:-4px;">מתחבר אוטומטית ומנתב לקו פנוי 1–6.</p>
             <div class="row">
-              <button id="btnPlayNextInQueue" class="ok small">נגן הבא בתור ל-A</button>
-              <button id="btnClearQueue" class="danger small">רוקן תור</button>
+              <button id="btnYemotConnect" class="ok small">חבר ימות המשיח אוטומטית</button>
+              <button id="btnYemotCallFree" class="warn small">חייג ונתב לקו פנוי (1–6)</button>
+              <button id="btnYemotAnswer" class="ok small hidden">📞 ענה לשיחה לקו פנוי</button>
+              <button id="btnYemotHangup" class="danger small">נתק שיחת ימות המשיח</button>
             </div>
+            <div id="yemotStatusText" class="muted" style="margin-top:8px;">סטטוס ימות המשיח: מנותק</div>
+            <audio id="yemotAudioEl" autoplay playsinline style="display:none;"></audio>
           </div>
-          <div id="playlistQueueList" class="muted">התור ריק. לחץ "+ לתור" ליד כל שיר כדי לבנות רשימת שידור.</div>
         </div>
 
-        <div class="desktop-shell">
-          <h3>מיקסר מוזיקה חכם (Deck A / Deck B + Auto-DJ + הנמכה אוטומטית בדיבור)</h3>
-          <div class="row" style="margin-bottom:10px;">
-            <label style="font-size:13px; margin:0;">
-              <input id="chkAutoDj" type="checkbox" style="width:auto; margin:0 0 0 6px;" />
-              Auto-DJ (מעבר אוטומטי לשיר הבא בתור/בתיקייה כששיר מסתיים)
-            </label>
-            <label style="font-size:13px; margin:0;">
-              <input id="chkAutoDuck" type="checkbox" checked style="width:auto; margin:0 0 0 6px;" />
-              הנמכת מוזיקה אוטומטית (Ducking) כשהמיקרופון פתוח
-            </label>
-            <button id="btnAutoCrossfade" class="secondary small">מעבר חלק אוטומטי (Crossfade)</button>
+        <div class="grid-2" style="margin-top:12px; margin-bottom:0;">
+          <div class="panel">
+            <h3>תצוגת מצלמה / שיתוף מסך או חלון מוזיקה</h3>
+            <video id="studioPreviewVideo" autoplay playsinline muted></video>
           </div>
-
-          <div class="grid-2" style="margin-bottom:10px;">
-            <div class="mixer-deck">
-              <h3>ערוץ A</h3>
-              <div id="deckATitle" class="muted" style="margin-bottom:6px;">לא נטען קובץ</div>
-              <div class="row" style="margin-bottom:8px;">
-                <button id="btnDeckAPlay" class="ok small">נגן / השהה A</button>
-                <button id="btnDeckAStop" class="danger small">עצור A</button>
-              </div>
-              <label class="muted">עוצמת ערוץ A: <span id="deckAVolLabel">80%</span></label>
-              <input id="deckAVol" type="range" min="0" max="100" value="80" />
-            </div>
-
-            <div class="mixer-deck">
-              <h3>ערוץ B</h3>
-              <div id="deckBTitle" class="muted" style="margin-bottom:6px;">לא נטען קובץ</div>
-              <div class="row" style="margin-bottom:8px;">
-                <button id="btnDeckBPlay" class="ok small">נגן / השהה B</button>
-                <button id="btnDeckBStop" class="danger small">עצור B</button>
-              </div>
-              <label class="muted">עוצמת ערוץ B: <span id="deckBVolLabel">80%</span></label>
-              <input id="deckBVol" type="range" min="0" max="100" value="80" />
+          <div class="panel">
+            <h3>עריכת שם שיר / זמר / כיתוב חיה (כולל בזמן שיתוף מוזיקה ממסך אחר)</h3>
+            <input id="metaTrackInput" type="text" placeholder="שם השיר או תיאור השיתוף" />
+            <input id="metaArtistInput" type="text" placeholder="שם הזמר" />
+            <input id="metaAlbumInput" type="text" placeholder="שם האלבום / הערה" />
+            <div class="row">
+              <button id="btnPublishMeta" class="ok small">עדכן תצוגה חיה</button>
+              <button id="btnClearMeta" class="secondary small">נקה שיר פעיל</button>
             </div>
           </div>
-
-          <label class="muted">מעבר בין ערוץ A לערוץ B (Crossfader): <span id="crossfadeLabel">מרכז</span></label>
-          <input id="mixerCrossfade" type="range" min="0" max="100" value="50" />
         </div>
       </div>
 
-      <div id="mainAdminPanel" class="card hidden">
-        <h2>ניהול מנהל ראשי (לוח תוכניות לפי שעות, מכסות, משתמשים והרשאות)</h2>
-        <div class="grid-2">
-          <div class="line-box">
-            <h3>הוספת תוכנית ללוח השידורים (נשמר בשיטס)</h3>
-            <label class="muted">יום בשבוע</label>
-            <select id="slotDay">
-              <option value="כל יום">כל יום (א'-ה')</option>
-              <option value="ראשון">יום ראשון</option>
-              <option value="שני">יום שני</option>
-              <option value="שלישי">יום שלישי</option>
-              <option value="רביעי">יום רביעי</option>
-              <option value="חמישי">יום חמישי</option>
-              <option value="שישי">יום שישי</option>
-              <option value="מוצאי שבת">מוצאי שבת</option>
-            </select>
-            <div class="grid-2" style="margin-bottom:0;">
-              <div>
-                <label class="muted">שעת התחלה</label>
-                <input id="slotStartTime" type="time" value="16:00" />
-              </div>
-              <div>
-                <label class="muted">שעת סיום</label>
-                <input id="slotEndTime" type="time" value="17:00" />
-              </div>
-            </div>
-            <label class="muted">שדרן משדר</label>
-            <select id="slotBroadcaster"></select>
-            <label class="muted">שם התוכנית</label>
-            <input id="slotProgramTitle" type="text" placeholder="לדוגמה: שעה של מוזיקה טובה" />
-            <label class="muted">הערות / פרטים נוספים</label>
-            <input id="slotNotes" type="text" placeholder="לדוגמה: כולל עליית מאזינים לקו" />
-            <button id="btnAddScheduleSlot" class="ok">הוסף תוכנית ללוח השידורים</button>
-          </div>
-
-          <div class="line-box">
-            <h3>הגדלת מכסה זמנית</h3>
-            <select id="quotaRoleType">
-              <option value="broadcaster">שדרנים (בסיס 3)</option>
-              <option value="producer">מפיקים (בסיס 2)</option>
-            </select>
-            <input id="quotaExtraCount" type="number" min="1" max="20" value="2" />
-            <input id="quotaDurationMin" type="number" min="1" max="1440" value="60" />
-            <button id="btnSetTempQuota" class="ok">הפעל הגדלה זמנית</button>
-
-            <h3 style="margin-top:16px;">יצירת חשבון משתמש חדש</h3>
-            <input id="newUserName" type="text" placeholder="שם משתמש חדש" />
-            <input id="newUserPass" type="password" placeholder="סיסמה" />
-            <select id="newUserRole">
-              <option value="broadcaster">שדרן (broadcaster)</option>
-              <option value="producer">מפיק (producer)</option>
-              <option value="admin">מנהל (admin)</option>
-              <option value="main_admin">מנהל ראשי (main_admin)</option>
-            </select>
-            <button id="btnCreateUser" class="ok">צור משתמש</button>
-          </div>
-        </div>
-
-        <h3>לוח השידורים השמור ב-Google Sheets</h3>
-        <div style="overflow-x:auto; margin-bottom:16px;">
-          <table>
-            <thead>
-              <tr>
-                <th>יום</th>
-                <th>שעות</th>
-                <th>שדרן</th>
-                <th>שם התוכנית</th>
-                <th>הערות</th>
-                <th>פעולה</th>
-              </tr>
-            </thead>
-            <tbody id="adminScheduleTableBody"></tbody>
-          </table>
-        </div>
-
-        <h3>רשימת משתמשים והרשאת יצירת חשבונות</h3>
-        <button id="btnRefreshUsers" class="secondary">רענן רשימת משתמשים ולוח שידורים</button>
-        <div style="overflow-x:auto; margin-top:8px;">
-          <table>
-            <thead>
-              <tr>
-                <th>שם משתמש</th>
-                <th>תפקיד</th>
-                <th>יכול ליצור חשבונות</th>
-                <th>פעולה</th>
-              </tr>
-            </thead>
-            <tbody id="usersTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div id="delegatedCreatePanel" class="card hidden">
-        <h3>יצירת חשבון חדש (מורשה)</h3>
-        <input id="delNewUser" type="text" placeholder="שם משתמש חדש" />
-        <input id="delNewPass" type="password" placeholder="סיסמה" />
-        <select id="delNewRole">
-          <option value="broadcaster">שדרן (broadcaster)</option>
-          <option value="producer">מפיק (producer)</option>
-        </select>
-        <button id="btnDelCreateUser" class="ok">צור משתמש</button>
-      </div>
-
-      <div id="callLinesSection" class="card">
-        <h2 id="callLinesTitle">קווי שיחה 1–6, חדר ירוק ותור מאזינים</h2>
-        <div id="waitingQueueBox" class="line-box" style="margin-bottom:12px;">
+      <div class="card">
+        <h2>קווי שיחה 1–6 (כולל מאזינים מימות המשיח)</h2>
+        <div id="waitingBox" class="panel" style="margin-bottom:12px;">
           <h3>מאזינים ממתינים לעלייה לשידור</h3>
-          <div id="waitingCallersList" class="muted">אין מאזינים בתור כרגע</div>
+          <div id="waitingList" class="muted">אין מאזינים בתור כרגע</div>
         </div>
         <div id="linesGrid" class="grid-6"></div>
       </div>
 
-      <div class="card">
-        <h2>ניהול סקרים והצבעות חיות למאזינים</h2>
-        <div class="grid-3">
-          <div>
-            <label class="muted">שאלת הסקר</label>
-            <input id="pollQuestionInput" type="text" placeholder="לדוגמה: איזה שיר ננגן עכשיו?" style="margin-bottom:0;" />
-          </div>
-          <div>
-            <label class="muted">אפשרויות (מופרדות בפסיק)</label>
-            <input id="pollOptionsInput" type="text" placeholder="שיר 1, שיר 2, שיר 3" style="margin-bottom:0;" />
-          </div>
-          <div class="row" style="align-items:flex-end;">
-            <button id="btnStartPoll" class="ok">פתח סקר חי</button>
-            <button id="btnClosePoll" class="danger small">סגור סקר</button>
-          </div>
-        </div>
-        <div id="staffPollResultsBox" class="line-box" style="margin-top:10px;">
-          <div class="muted">אין כרגע סקר פעיל.</div>
-        </div>
-      </div>
-
       <div class="grid-2">
         <div class="card">
-          <h2>צ'אט מאזינים חי</h2>
-          <div id="staffChatBox" class="chat-box"></div>
+          <h2>צ'אט צוות ומאזינים</h2>
+          <div id="chatBox" class="chat-box"></div>
           <div class="row">
-            <input id="staffChatInput" type="text" placeholder="שלח הודעת צוות..." style="flex:1; margin:0;" />
-            <button id="btnSendStaffChat">שלח</button>
+            <input id="chatInput" type="text" placeholder="כתוב הודעה..." style="flex:1; margin:0;" />
+            <button id="btnSendChat">שלח</button>
           </div>
         </div>
-
-        <div id="screensSection" class="card">
-          <h2>מצב מחוברים ושליטה מרחוק</h2>
-          <label style="margin:0 0 8px 0; font-size:13px;">
-            <input id="chkAllowProducerControl" type="checkbox" checked style="width:auto; margin:0 0 0 6px;" />
-            אפשר למפיק/הנהלה לשלוט במסך שלי
-          </label>
-          <div id="screensList"></div>
+        <div class="card">
+          <h2>סקר חי למאזינים</h2>
+          <input id="pollQ" type="text" placeholder="שאלת הסקר" />
+          <input id="pollOpts" type="text" placeholder="אפשרויות מופרדות בפסיק (למשל: כן, לא, אולי)" />
+          <div class="row">
+            <button id="btnOpenPoll" class="ok small">פתח סקר</button>
+            <button id="btnClosePoll" class="danger small">סגור סקר</button>
+          </div>
+          <div id="pollResults" class="muted" style="margin-top:10px;">אין סקר פעיל.</div>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    // הכנס כאן את כתובת ה-Web App של Google Apps Script (לדוגמה: https://script.google.com/macros/s/XXXXX/exec)
-    const APPS_SCRIPT_URL = "";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyDhuVSftA_M4FlUQnRpS0SBBNAN52OtJo2m89dyL-e81-cCp00hPh0lZ5FUdcb6rLP/exec";
     const SERVER_URL = "https://radio-2-sa9j.onrender.com";
-    const socket = io(SERVER_URL, { transports: ["polling", "websocket"] });
+    const YEMOT_SIP_SERVER = "sip.yemot.co.il";
+    const YEMOT_SIP_USER = "0772262475=5";
+    const YEMOT_SIP_PASS = "16aGEbUwnUtdRQgoJmnSplMC3";
+    const YEMOT_DEFAULT_TARGET = "600";
     const LINE_NUMBERS = [1, 2, 3, 4, 5, 6];
 
+    const socket = io(SERVER_URL, { transports: ["polling", "websocket"] });
     let currentUser = null;
     let myMode = "NOT_BROADCASTING";
+    let intercomTalking = false;
     let latestState = null;
-    let cachedUsersList = [];
-    let cachedSchedules = [];
-    let driveRecordings = [];
-    let driveVideos = [];
-    let currentActivePoll = null;
-
-    let draftOverlays = [];
-    let liveOverlays = [];
-    let currentVideoState = {
-      layoutMode: "single",
-      videoFilter: "none",
-      primaryAudioSource: "mixer",
-      videoQuality: "720p",
-      videoFps: 24,
-      mirrorCamera: false,
-      activeClip: null
-    };
-
-    let driveRootData = { publicFolder: null, personalFolder: null };
-    let folderStack = [];
-    let activeFolderNode = null;
-    let flatFoldersById = new Map();
-    let allAudioFilesCatalog = [];
-    let playlistQueue = [];
-    let currentAutoDjIndex = -1;
-    const objectUrlByFileId = new Map();
-
-    const deckAAudio = new Audio();
-    const deckBAudio = new Audio();
-    deckAAudio.crossOrigin = "anonymous";
-    deckBAudio.crossOrigin = "anonymous";
-    deckAAudio.preload = "auto";
-    deckBAudio.preload = "auto";
 
     let localMicStream = null;
-    let micEnabled = true;
-    let selfMonitorEnabled = false;
-    let studioVideoStream = null;
-    let studioVideoActive = false;
-    let studioVideoMode = "none";
-
-    let mixAudioCtx = null;
-    let mixDestNode = null;
-    let micGainNode = null;
-    let eqBassNode = null;
-    let eqMidNode = null;
-    let eqTrebleNode = null;
-    let echoDelayNode = null;
-    let echoFeedbackGain = null;
-    let echoWetGain = null;
-    let analyserNode = null;
-    const wiredMediaElements = new WeakSet();
-
-    // משתני חיבור SIP לימות המשיח (WSS)
+    let micMuted = false;
+    let mediaStream = null;
     let yemotUa = null;
     let yemotSession = null;
-    let yemotInAir = false;
-    let yemotIncomingGainNode = null;
-
-    let mediaRecorder = null;
-    let recordedChunks = [];
-    let lastRecordedBlob = null;
-    const localArchiveRecordings = [];
-
-    let listenerCallMicStream = null;
-    let listenerCallMicEnabled = true;
-    let activeBroadcasterSocketId = null;
-    const peerConnections = new Map();
-    const remoteCallerAudios = new Map();
-    const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+    let yemotAssignedLineId = null;
 
     const ROLE_LABELS = {
       main_admin: "מנהל ראשי",
@@ -1063,154 +192,174 @@
       broadcaster: "שדרן"
     };
 
-    const ROLE_DESCRIPTIONS = {
-      main_admin: "מבט מנהל ראשי: שליטה מלאה בכל כלי האולפן, שליטה בשדרנים, קו ימות המשיח, וידאו מפוצל, כיתובים, מיקסר ו-6 קווים.",
-      admin: "מבט מנהל: שליטה מלאה באולפן, שליטה בשדרנים, קו ימות המשיח, וידאו מפוצל, כיתובים, מיקסר ו-6 קווים.",
-      producer: "מבט מפיק: שליטה מלאה במסך השדרן (הפעלת שירים מדרייב כאילו השדרן לחץ, אפקטים, צפייה במסך), מענה לקווי שיחה ולימות המשיח והעברה לשדרן.",
-      broadcaster: "מבט שדרן: שידור חי, מיקרופון, מצלמה/מסך, מיקסר Deck A/B, תור שירים, סקרים, הקלטות וקו ימות המשיח."
-    };
+    function escapeHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function escapeAttr(s) {
+      return String(s || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    }
 
-    const HEBREW_DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+    async function loginRequest(username, password) {
+      try {
+        const res = await fetch(`${SERVER_URL}/api/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (data && data.success) return data;
+      } catch (_) {}
 
-    async function callAppsScript(payload) {
-      const cleanUrl = String(APPS_SCRIPT_URL || "").trim();
-      if (!cleanUrl) {
-        return { success: false, error: "לא הוגדרה כתובת APPS_SCRIPT_URL ב-HTML" };
-      }
-      const res = await fetch(cleanUrl, {
+      const gsRes = await fetch(APPS_SCRIPT_URL, {
         method: "POST",
         redirect: "follow",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload || {})
+        body: JSON.stringify({ action: "login", username, password })
       });
-      return res.json();
+      return gsRes.json();
     }
 
-    async function resolvePlayableMediaUrl(fileId, fallbackUrl) {
-      const cleanId = extractDriveFileId(fileId || fallbackUrl || "");
-      if (cleanId && objectUrlByFileId.has(cleanId)) {
-        return objectUrlByFileId.get(cleanId);
+    document.getElementById("btnLogin").addEventListener("click", async () => {
+      const username = document.getElementById("loginUser").value.trim();
+      const password = document.getElementById("loginPass").value;
+      const desiredMode = document.getElementById("loginDesiredMode").value;
+      const errEl = document.getElementById("loginErr");
+      errEl.textContent = "";
+
+      if (!username || !password) {
+        errEl.textContent = "הזן שם משתמש וסיסמה";
+        return;
       }
-      if (cleanId && String(APPS_SCRIPT_URL || "").trim()) {
-        try {
-          const data = await callAppsScript({ action: "get_file_audio", fileId: cleanId });
-          if (data && data.success && data.base64) {
-            const byteChars = atob(data.base64);
-            const byteNumbers = new Array(byteChars.length);
-            for (let i = 0; i < byteChars.length; i++) {
-              byteNumbers[i] = byteChars.charCodeAt(i);
-            }
-            const blob = new Blob([new Uint8Array(byteNumbers)], {
-              type: data.mimeType || "audio/mpeg"
-            });
-            const blobUrl = URL.createObjectURL(blob);
-            objectUrlByFileId.set(cleanId, blobUrl);
-            return blobUrl;
-          }
-        } catch (_) {}
+
+      const data = await loginRequest(username, password);
+      if (!data || !data.success || !data.user) {
+        errEl.textContent = (data && data.error) || "פרטי התחברות שגויים";
+        return;
       }
-      if (cleanId) {
-        return `${SERVER_URL}/api/drive/stream/${encodeURIComponent(cleanId)}`;
-      }
-      return fallbackUrl || "";
+
+      currentUser = data.user;
+      myMode = desiredMode;
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+      document.getElementById("staffOnlyBadge").classList.remove("hidden");
+      document.getElementById("headerUser").innerHTML =
+        `מחובר כ-<strong>${escapeHtml(currentUser.username)}</strong> (${escapeHtml(ROLE_LABELS[currentUser.role] || currentUser.role)})`;
+      document.getElementById("roleBadge").textContent = `תפקיד: ${ROLE_LABELS[currentUser.role] || currentUser.role}`;
+      renderModeBadge();
+      socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode });
+    });
+
+    function renderModeBadge() {
+      const el = document.getElementById("modeBadge");
+      el.textContent = myMode === "LIVE" ? "מצב: משדר" : "מצב: לא משדר";
+      el.className = myMode === "LIVE" ? "badge b-live" : "badge b-off";
     }
 
-    function extractDriveFileId(rawInput) {
-      const txt = String(rawInput || "").trim();
-      if (!txt) return "";
-      const matchSlash = txt.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      if (matchSlash && matchSlash[1]) return matchSlash[1];
-      const matchParam = txt.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      if (matchParam && matchParam[1]) return matchParam[1];
-      if (/^[a-zA-Z0-9_-]{15,}$/.test(txt)) return txt;
-      return "";
+    document.getElementById("btnToggleCoAir").addEventListener("click", () => {
+      const next = myMode === "LIVE" ? "NOT_BROADCASTING" : "LIVE";
+      socket.emit("set_broadcast_mode", { targetMode: next });
+    });
+
+    document.getElementById("btnTalkTogether").addEventListener("click", () => {
+      intercomTalking = !intercomTalking;
+      socket.emit("set_intercom_talking", { talking: intercomTalking });
+      const b = document.getElementById("intercomBadge");
+      b.textContent = intercomTalking ? "שיח פנימי: פעיל (דיבור אחד עם השני)" : "שיח פנימי: כבוי";
+      b.className = intercomTalking ? "badge b-warn" : "badge b-off";
+    });
+
+    document.getElementById("btnStartMic").addEventListener("click", async () => {
+      try {
+        localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        micMuted = false;
+        if (myMode !== "LIVE") {
+          myMode = "LIVE";
+          renderModeBadge();
+          socket.emit("set_broadcast_mode", { targetMode: "LIVE" });
+        }
+      } catch (_) {
+        alert("לא ניתן להפעיל מיקרופון");
+      }
+    });
+
+    document.getElementById("btnToggleMute").addEventListener("click", () => {
+      micMuted = !micMuted;
+      if (localMicStream) {
+        localMicStream.getAudioTracks().forEach((t) => { t.enabled = !micMuted; });
+      }
+    });
+
+    document.getElementById("btnStartCam").addEventListener("click", async () => {
+      if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+      mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      document.getElementById("studioPreviewVideo").srcObject = mediaStream;
+      socket.emit("studio_video_state", { active: true, mode: "camera" });
+    });
+
+    document.getElementById("btnShareWindow").addEventListener("click", async () => {
+      if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+      mediaStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      document.getElementById("studioPreviewVideo").srcObject = mediaStream;
+      socket.emit("studio_video_state", { active: true, mode: "screen" });
+    });
+
+    document.getElementById("btnStopMedia").addEventListener("click", () => {
+      if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+      mediaStream = null;
+      document.getElementById("studioPreviewVideo").srcObject = null;
+      socket.emit("studio_video_state", { active: false, mode: "none" });
+    });
+
+    function findFirstFreeLineId() {
+      const lines = (latestState && latestState.lines) || {};
+      for (const id of LINE_NUMBERS) {
+        if (!lines[id] || lines[id].status === "free") return id;
+      }
+      return null;
     }
 
-    async function postWithFallback(primaryPath, fallbackPath, payload) {
-      let res = await fetch(`${SERVER_URL}${primaryPath}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload || {})
-      });
-      if (res.status === 404 && fallbackPath) {
-        res = await fetch(`${SERVER_URL}${fallbackPath}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload || {})
-        });
-      }
-      return res.json();
-    }
-
-    // ==================== חיבור SIP / WSS לימות המשיח ====================
-    function updateYemotStatusUi(text, badgeClass, headerText) {
-      const b1 = document.getElementById("yemotSipStatusBadge");
-      const b2 = document.getElementById("yemotHeaderBadge");
-      const info = document.getElementById("yemotCallInfoText");
-      if (b1) {
-        b1.textContent = text;
-        b1.className = `badge ${badgeClass}`;
-      }
-      if (b2 && headerText) {
-        b2.textContent = headerText;
-        b2.className = `badge ${badgeClass}`;
-      }
-      if (info) info.textContent = text;
-    }
-
-    function routeYemotRemoteStreamToStudio(remoteStream) {
-      if (!remoteStream) return;
-      ensureBroadcastMixerGraph();
-      const yemotAudio = document.getElementById("yemotRemoteAudio");
-      if (yemotAudio) {
-        yemotAudio.srcObject = remoteStream;
-        yemotAudio.muted = false;
-        yemotAudio.play().catch(() => {});
-      }
-      if (mixAudioCtx && eqBassNode && remoteStream.getAudioTracks().length > 0) {
-        if (mixAudioCtx.state === "suspended") mixAudioCtx.resume().catch(() => {});
-        try {
-          const src = mixAudioCtx.createMediaStreamSource(remoteStream);
-          yemotIncomingGainNode = mixAudioCtx.createGain();
-          yemotIncomingGainNode.gain.setValueAtTime(yemotInAir ? 1.0 : 0.0, mixAudioCtx.currentTime);
-          src.connect(yemotIncomingGainNode);
-          yemotIncomingGainNode.connect(eqBassNode);
-          syncOutgoingStreamToAllPeers();
-        } catch (_) {}
-      }
-    }
-
-    function bindYemotSessionEvents(session) {
+    function bindYemotSession(session) {
       yemotSession = session;
       document.getElementById("btnYemotAnswer").classList.add("hidden");
 
       session.on("accepted", () => {
-        updateYemotStatusUi("מחובר לקו ימות המשיח (שיחה פעילה)", "b-live", "קו ימות המשיח: בשיחה");
-      });
-
-      session.on("confirmed", () => {
-        updateYemotStatusUi("שיחה פעילה מול ימות המשיח", "b-live", "קו ימות המשיח: פעיל");
+        const freeLine = findFirstFreeLineId();
+        if (freeLine) {
+          yemotAssignedLineId = freeLine;
+          socket.emit("yemot_line_assign", {
+            lineId: freeLine,
+            callerName: "מאזין ימות המשיח",
+            callerTopic: "שיחה מקו ימות המשיח",
+            status: "green_room"
+          });
+          document.getElementById("yemotStatusText").textContent = `מחובר ושובץ לקו פנוי #${freeLine}`;
+        } else {
+          document.getElementById("yemotStatusText").textContent = "מחובר לימות המשיח (כל קווים 1–6 תפוסים)";
+        }
       });
 
       session.on("ended", () => {
+        if (yemotAssignedLineId) {
+          socket.emit("yemot_line_release", { lineId: yemotAssignedLineId });
+          yemotAssignedLineId = null;
+        }
         yemotSession = null;
-        yemotInAir = false;
-        document.getElementById("btnYemotAnswer").classList.add("hidden");
-        updateYemotStatusUi("השיחה בקו ימות המשיח הסתיימה", "b-live", "קו ימות המשיח: רשום");
+        document.getElementById("yemotStatusText").textContent = "השיחה בקו ימות המשיח הסתיימה";
       });
 
-      session.on("failed", (e) => {
+      session.on("failed", () => {
+        if (yemotAssignedLineId) {
+          socket.emit("yemot_line_release", { lineId: yemotAssignedLineId });
+          yemotAssignedLineId = null;
+        }
         yemotSession = null;
-        yemotInAir = false;
-        document.getElementById("btnYemotAnswer").classList.add("hidden");
-        const cause = (e && e.cause) ? e.cause : "שגיאה בחיבור";
-        updateYemotStatusUi(`השיחה נכשלה (${cause}) — ודא שמוגדר WSS בימות המשיח`, "b-stop", "קו ימות המשיח: שגיאה");
+        document.getElementById("yemotStatusText").textContent = "השיחה בימות המשיח נכשלה (בדוק הגדרת WSS)";
       });
 
       if (session.connection) {
         session.connection.addEventListener("track", (ev) => {
           if (ev.streams && ev.streams[0]) {
-            routeYemotRemoteStreamToStudio(ev.streams[0]);
+            document.getElementById("yemotAudioEl").srcObject = ev.streams[0];
           }
         });
       }
@@ -1218,2886 +367,222 @@
 
     document.getElementById("btnYemotConnect").addEventListener("click", () => {
       if (typeof JsSIP === "undefined") {
-        alert("ספריית השיחות (JsSIP) עדיין נטענת, נסה שוב בעוד רגע.");
+        alert("ספריית השיחות נטענת, רענן את העמוד ונסה שוב");
         return;
       }
-      const server = document.getElementById("yemotSipServer").value.trim() || "sip.yemot.co.il";
-      const user = document.getElementById("yemotSipUser").value.trim() || "0772262475=5";
-      const password = document.getElementById("yemotSipPass").value.trim();
-
-      try {
-        if (yemotUa) {
-          yemotUa.stop();
-          yemotUa = null;
-        }
-        const socketWss = new JsSIP.WebSocketInterface(`wss://${server}:8089/ws`);
-        const configuration = {
-          sockets: [socketWss],
-          uri: `sip:${user}@${server}`,
-          password: password,
-          register: true,
-          session_timers: false
-        };
-        yemotUa = new JsSIP.UA(configuration);
-
-        yemotUa.on("connecting", () => {
-          updateYemotStatusUi("מתחבר לשרת WSS של ימות המשיח...", "b-off", "קו ימות המשיח: מתחבר...");
-        });
-
-        yemotUa.on("registered", () => {
-          updateYemotStatusUi("מחובר ורשום בימות המשיח (מוכן לשיחות ושידור)", "b-live", "קו ימות המשיח: מחובר");
-        });
-
-        yemotUa.on("registrationFailed", (e) => {
-          const cause = (e && e.cause) ? e.cause : "בדוק שסימנת WSS בשלוחה בימות המשיח";
-          updateYemotStatusUi(`הרישום נכשל: ${cause}`, "b-stop", "קו ימות המשיח: שגיאת רישום");
-        });
-
-        yemotUa.on("disconnected", () => {
-          updateYemotStatusUi("מנותק מימות המשיח", "b-off", "קו ימות המשיח: מנותק");
-        });
-
-        yemotUa.on("newRTCSession", (data) => {
-          const session = data.session;
-          if (session.direction === "incoming") {
-            yemotSession = session;
-            document.getElementById("btnYemotAnswer").classList.remove("hidden");
-            updateYemotStatusUi("📞 שיחה נכנסת בקו ימות המשיח! לחץ 'ענה לשיחה נכנסת'", "b-live", "קו ימות המשיח: שיחה נכנסת!");
-            bindYemotSessionEvents(session);
-          }
-        });
-
-        yemotUa.start();
-      } catch (err) {
-        updateYemotStatusUi(`שגיאה בהפעלת SIP: ${err.message || err}`, "b-stop", "קו ימות המשיח: שגיאה");
-      }
-    });
-
-    document.getElementById("btnYemotDisconnect").addEventListener("click", () => {
-      if (yemotSession) {
-        try { yemotSession.terminate(); } catch (_) {}
-        yemotSession = null;
-      }
-      if (yemotUa) {
-        try { yemotUa.stop(); } catch (_) {}
-        yemotUa = null;
-      }
-      yemotInAir = false;
-      updateYemotStatusUi("נותק מימות המשיח", "b-off", "קו ימות המשיח: מנותק");
-    });
-
-    document.getElementById("btnYemotCallOut").addEventListener("click", async () => {
-      if (!yemotUa || !yemotUa.isRegistered()) {
-        alert("לחץ קודם על 'התחבר לקו ימות המשיח'");
-        return;
-      }
-      const server = document.getElementById("yemotSipServer").value.trim() || "sip.yemot.co.il";
-      const target = document.getElementById("yemotDialTarget").value.trim() || "600";
-
-      ensureBroadcastMixerGraph();
-      const feedBroadcast = document.getElementById("chkYemotFeedBroadcast").checked;
-      let outStream = null;
-      if (feedBroadcast && mixDestNode && mixDestNode.stream) {
-        outStream = mixDestNode.stream;
-      } else {
-        if (!localMicStream) {
-          localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        }
-        outStream = localMicStream;
-      }
-
-      const session = yemotUa.call(`sip:${target}@${server}`, {
-        mediaStream: outStream,
-        mediaConstraints: { audio: true, video: false },
-        pcConfig: RTC_CONFIG
+      if (yemotUa) yemotUa.stop();
+      const ws = new JsSIP.WebSocketInterface(`wss://${YEMOT_SIP_SERVER}:8089/ws`);
+      yemotUa = new JsSIP.UA({
+        sockets: [ws],
+        uri: `sip:${YEMOT_SIP_USER}@${YEMOT_SIP_SERVER}`,
+        password: YEMOT_SIP_PASS,
+        register: true,
+        session_timers: false
       });
-      bindYemotSessionEvents(session);
-      updateYemotStatusUi(`מחייג אל ${target} בימות המשיח...`, "b-live", "קו ימות המשיח: מחייג...");
+      yemotUa.on("registered", () => {
+        document.getElementById("yemotStatusText").textContent = "מחובר אוטומטית לימות המשיח";
+        socket.emit("yemot_status_update", { connected: true });
+      });
+      yemotUa.on("disconnected", () => {
+        socket.emit("yemot_status_update", { connected: false });
+      });
+      yemotUa.on("newRTCSession", (data) => {
+        if (data.session && data.session.direction === "incoming") {
+          yemotSession = data.session;
+          document.getElementById("btnYemotAnswer").classList.remove("hidden");
+          document.getElementById("yemotStatusText").textContent = "שיחה נכנסת מימות המשיח — לחץ 'ענה לשיחה לקו פנוי'";
+        }
+      });
+      yemotUa.start();
     });
 
     document.getElementById("btnYemotAnswer").addEventListener("click", async () => {
       if (!yemotSession) return;
-      ensureBroadcastMixerGraph();
-      const feedBroadcast = document.getElementById("chkYemotFeedBroadcast").checked;
-      let outStream = null;
-      if (feedBroadcast && mixDestNode && mixDestNode.stream) {
-        outStream = mixDestNode.stream;
-      } else {
-        if (!localMicStream) {
-          localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        }
-        outStream = localMicStream;
+      if (!localMicStream) {
+        localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       }
-      yemotSession.answer({
-        mediaStream: outStream,
-        mediaConstraints: { audio: true, video: false },
-        pcConfig: RTC_CONFIG
+      yemotSession.answer({ mediaStream: localMicStream, mediaConstraints: { audio: true, video: false } });
+      bindYemotSession(yemotSession);
+    });
+
+    document.getElementById("btnYemotCallFree").addEventListener("click", async () => {
+      if (!yemotUa || !yemotUa.isRegistered()) {
+        alert("לחץ קודם על 'חבר ימות המשיח אוטומטית'");
+        return;
+      }
+      const freeLine = findFirstFreeLineId();
+      if (!freeLine) {
+        alert("אין קו פנוי מבין קווים 1 עד 6");
+        return;
+      }
+      if (!localMicStream) {
+        localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+      yemotAssignedLineId = freeLine;
+      socket.emit("yemot_line_assign", {
+        lineId: freeLine,
+        callerName: "שיחת ימות המשיח",
+        callerTopic: `שלוחה ${YEMOT_DEFAULT_TARGET}`,
+        status: "green_room"
       });
-      document.getElementById("btnYemotAnswer").classList.add("hidden");
-      updateYemotStatusUi("נענתה שיחה מימות המשיח (כרגע בסינון פרטי — לחץ 'העבר מאזין לשידור' להעלות לאוויר)", "b-live", "קו ימות המשיח: בסינון");
-    });
-
-    document.getElementById("btnYemotSendToAir").addEventListener("click", () => {
-      yemotInAir = true;
-      if (yemotIncomingGainNode && mixAudioCtx) {
-        yemotIncomingGainNode.gain.setValueAtTime(1.0, mixAudioCtx.currentTime);
-      }
-      syncOutgoingStreamToAllPeers();
-      updateYemotStatusUi("📡 מאזין ימות המשיח משודר כעת באוויר לכל המאזינים!", "b-live", "קו ימות המשיח: באוויר!");
-    });
-
-    document.getElementById("btnYemotMuteInAir").addEventListener("click", () => {
-      yemotInAir = false;
-      if (yemotIncomingGainNode && mixAudioCtx) {
-        yemotIncomingGainNode.gain.setValueAtTime(0.0, mixAudioCtx.currentTime);
-      }
-      updateYemotStatusUi("קו ימות המשיח הושתק מהשידור (נשאר בשיחה פרטית באולפן)", "b-off", "קו ימות המשיח: בסינון");
+      const sess = yemotUa.call(`sip:${YEMOT_DEFAULT_TARGET}@${YEMOT_SIP_SERVER}`, {
+        mediaStream: localMicStream,
+        mediaConstraints: { audio: true, video: false }
+      });
+      bindYemotSession(sess);
     });
 
     document.getElementById("btnYemotHangup").addEventListener("click", () => {
       if (yemotSession) {
         try { yemotSession.terminate(); } catch (_) {}
-        yemotSession = null;
       }
-      yemotInAir = false;
-      document.getElementById("btnYemotAnswer").classList.add("hidden");
+      if (yemotAssignedLineId) {
+        socket.emit("yemot_line_release", { lineId: yemotAssignedLineId });
+        yemotAssignedLineId = null;
+      }
     });
 
-    // ==================== שליטת מפיק על מסך השדרן ====================
-    function getSelectedBroadcasterSocketId() {
-      const sel = document.getElementById("producerTargetBroadcasterSelect");
-      if (sel && sel.value) return sel.value;
-      if (latestState && Array.isArray(latestState.users)) {
-        const b = latestState.users.find((u) => u.role === "broadcaster" && u.mode === "LIVE") ||
-                  latestState.users.find((u) => u.role === "broadcaster");
-        if (b) return b.socketId;
-      }
-      return "";
-    }
-
-    function sendProducerCommandToBroadcaster(commandType, payload) {
-      const targetSocketId = getSelectedBroadcasterSocketId();
-      if (!targetSocketId) {
-        alert("אין כרגע שדרן מחובר שאפשר לשלוט בו");
-        return;
-      }
-      socket.emit("producer_remote_action", {
-        broadcasterSocketId: targetSocketId,
-        actionPayload: { commandType, ...payload }
+    document.getElementById("btnPublishMeta").addEventListener("click", () => {
+      socket.emit("broadcaster_now_playing", {
+        trackName: document.getElementById("metaTrackInput").value.trim(),
+        artist: document.getElementById("metaArtistInput").value.trim() || "לא ידוע",
+        album: document.getElementById("metaAlbumInput").value.trim() || "לא ידוע"
       });
-    }
-
-    function sendDriveTrackToBroadcaster(driveFileId, fileName, deck, artist, album) {
-      const targetSocketId = getSelectedBroadcasterSocketId();
-      if (!targetSocketId) {
-        alert("בחר קודם שדרן מרשימת השדרנים למעלה");
-        return;
-      }
-      sendProducerCommandToBroadcaster("play_drive_track", {
-        driveFileId,
-        fileName,
-        deck: deck || "A",
-        artist: artist || "לא ידוע",
-        album: album || "לא ידוע"
-      });
-      document.getElementById("nowPlayingLabel").textContent =
-        `נשלח והופעל אצל השדרן (${deck}): ${fileName}`;
-    }
-
-    document.getElementById("btnRequestBroadcasterScreenView").addEventListener("click", async () => {
-      const targetSocketId = getSelectedBroadcasterSocketId();
-      if (!targetSocketId) {
-        alert("אין שדרן מחובר לצפייה במסך שלו");
-        return;
-      }
-      document.getElementById("producerBroadcasterScreenPane").classList.remove("hidden");
-      await openCallPeerConnection(targetSocketId, true, "producerWatchingBroadcasterVideo");
     });
 
-    function publishNowPlayingMeta(trackName, artist, album) {
-      const cleanName = String(trackName || "").trim();
-      const cleanArtist = String(artist || "").trim() || "לא ידוע";
-      const cleanAlbum = String(album || "").trim() || "לא ידוע";
-      if (currentUser && ["broadcaster", "main_admin", "admin", "producer"].includes(currentUser.role)) {
-        socket.emit("broadcaster_now_playing", {
-          trackName: cleanName,
-          artist: cleanArtist,
-          album: cleanAlbum,
-          byUser: currentUser.username
-        });
-      }
-    }
-
-    function updateListenerTrackDisplay(trackName, artist, album) {
-      const tEl = document.getElementById("listenerNowPlaying");
-      const aEl = document.getElementById("listenerArtistInfo");
-      const alEl = document.getElementById("listenerAlbumInfo");
-      const cleanTrack = String(trackName || "").trim();
-      const cleanArtist = String(artist || "").trim() || "לא ידוע";
-      const cleanAlbum = String(album || "").trim() || "לא ידוע";
-
-      if (tEl) {
-        tEl.textContent = cleanTrack ? `שיר מתנגן כרגע: ${cleanTrack}` : "שיר מתנגן כרגע: אין שיר פעיל";
-      }
-      if (aEl) {
-        aEl.textContent = `זמר: ${cleanTrack ? cleanArtist : "לא ידוע"}`;
-      }
-      if (alEl) {
-        alEl.textContent = `אלבום: ${cleanTrack ? cleanAlbum : "לא ידוע"}`;
-      }
-    }
-
-    function parseMinutes(hhmm) {
-      const parts = String(hhmm || "").split(":");
-      if (parts.length < 2) return -1;
-      const h = Number(parts[0]);
-      const m = Number(parts[1]);
-      if (Number.isNaN(h) || Number.isNaN(m)) return -1;
-      return h * 60 + m;
-    }
-
-    function isSlotActiveNow(slot, nowDate) {
-      if (!slot) return false;
-      const dayIdx = nowDate.getDay();
-      const todayHeb = HEBREW_DAY_NAMES[dayIdx];
-      const slotDay = String(slot.day || "").trim();
-
-      let dayMatches = false;
-      if (slotDay === "כל יום") {
-        dayMatches = dayIdx >= 0 && dayIdx <= 4;
-      } else if (slotDay === "מוצאי שבת") {
-        dayMatches = dayIdx === 6;
-      } else {
-        dayMatches = slotDay === todayHeb;
-      }
-      if (!dayMatches) return false;
-
-      const startMin = parseMinutes(slot.startTime);
-      const endMin = parseMinutes(slot.endTime);
-      if (startMin < 0 || endMin < 0) return false;
-
-      const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
-      if (endMin >= startMin) {
-        return nowMin >= startMin && nowMin < endMin;
-      }
-      return nowMin >= startMin || nowMin < endMin;
-    }
-
-    function sortScheduleSlots(list) {
-      const dayOrder = {
-        "כל יום": 0,
-        "ראשון": 1,
-        "שני": 2,
-        "שלישי": 3,
-        "רביעי": 4,
-        "חמישי": 5,
-        "שישי": 6,
-        "מוצאי שבת": 7
-      };
-      return [...(list || [])].sort((a, b) => {
-        const dA = dayOrder[a.day] ?? 99;
-        const dB = dayOrder[b.day] ?? 99;
-        if (dA !== dB) return dA - dB;
-        return String(a.startTime || "").localeCompare(String(b.startTime || ""));
-      });
-    }
-
-    function renderAllScheduleViews() {
-      const sorted = sortScheduleSlots(cachedSchedules);
-      const now = new Date();
-
-      const myBox = document.getElementById("myScheduleSlotsList");
-      if (myBox && currentUser) {
-        const mySlots = sorted.filter((s) => s.broadcaster === currentUser.username);
-        if (!mySlots.length) {
-          myBox.textContent = "לא הוגדרו לך שעות שידור בלוח השידורים כרגע.";
-        } else {
-          myBox.innerHTML = mySlots
-            .map((s) => {
-              const activeBadge = isSlotActiveNow(s, now) ? `<span class="badge b-live">משודר כעת</span>` : "";
-              return `
-                <div class="item-row">
-                  <span>
-                    <strong>${escapeHtml(s.day)} | ${escapeHtml(s.startTime)}–${escapeHtml(s.endTime)}</strong> —
-                    <strong>${escapeHtml(s.programTitle)}</strong>
-                    ${s.notes ? `<span class="muted">(${escapeHtml(s.notes)})</span>` : ""}
-                  </span>
-                  ${activeBadge}
-                </div>
-              `;
-            })
-            .join("");
-        }
-      }
-
-      const adminBody = document.getElementById("adminScheduleTableBody");
-      if (adminBody) {
-        if (!sorted.length) {
-          adminBody.innerHTML = `<tr><td colspan="6" class="muted">אין תוכניות שמורות בשיטס עדיין</td></tr>`;
-        } else {
-          adminBody.innerHTML = sorted
-            .map(
-              (s) => `
-              <tr class="${isSlotActiveNow(s, now) ? "active-slot-row" : ""}">
-                <td>${escapeHtml(s.day)}</td>
-                <td>${escapeHtml(s.startTime)} - ${escapeHtml(s.endTime)}</td>
-                <td><strong>${escapeHtml(s.broadcaster)}</strong></td>
-                <td>${escapeHtml(s.programTitle)}</td>
-                <td>${escapeHtml(s.notes || "-")}</td>
-                <td>
-                  <button class="danger small" onclick="deleteScheduleSlot('${escapeAttr(s.id)}')">מחק</button>
-                </td>
-              </tr>
-            `
-            )
-            .join("");
-        }
-      }
-
-      const listenerBody = document.getElementById("listenerScheduleTableBody");
-      if (listenerBody) {
-        if (!sorted.length) {
-          listenerBody.innerHTML = `<tr><td colspan="5" class="muted">אין תוכניות בלוח השידורים כרגע</td></tr>`;
-        } else {
-          listenerBody.innerHTML = sorted
-            .map((s) => {
-              const isNow = isSlotActiveNow(s, now);
-              return `
-                <tr class="${isNow ? "active-slot-row" : ""}">
-                  <td>${escapeHtml(s.day)} ${isNow ? `<span class="badge b-live">עכשיו</span>` : ""}</td>
-                  <td>${escapeHtml(s.startTime)} - ${escapeHtml(s.endTime)}</td>
-                  <td><strong>${escapeHtml(s.programTitle)}</strong></td>
-                  <td>${escapeHtml(s.broadcaster)}</td>
-                  <td>${escapeHtml(s.notes || "-")}</td>
-                </tr>
-              `;
-            })
-            .join("");
-        }
-      }
-    }
-
-    function updateListenerLiveInfo(st) {
-      const bEl = document.getElementById("listenerCurrentBroadcaster");
-      const pEl = document.getElementById("listenerCurrentProgram");
-      if (!bEl || !pEl || !st) return;
-
-      const users = Array.isArray(st.users) ? st.users : [];
-      const liveBroadcasters = users.filter(
-        (u) => u.mode === "LIVE" && ["broadcaster", "main_admin", "admin"].includes(u.role)
-      );
-      const activeLive = liveBroadcasters.length
-        ? liveBroadcasters
-        : users.filter((u) => u.mode === "LIVE");
-
-      if (!activeLive.length) {
-        bEl.textContent = "בשידור כרגע: אין שדרן פעיל";
-      } else {
-        const names = activeLive
-          .map((u) => `${u.username} (${ROLE_LABELS[u.role] || u.role})`)
-          .join(", ");
-        bEl.textContent = `בשידור כרגע: ${names}`;
-      }
-
-      const now = new Date();
-      const activeSlotByTime = cachedSchedules.find((s) => isSlotActiveNow(s, now));
-      const activeSlotByLiveUser = !activeSlotByTime && activeLive.length
-        ? cachedSchedules.find((s) => activeLive.some((u) => u.username === s.broadcaster))
-        : null;
-      const chosenSlot = activeSlotByTime || activeSlotByLiveUser;
-
-      if (chosenSlot) {
-        pEl.textContent = `תוכנית משודרת כעת: ${chosenSlot.programTitle} (${chosenSlot.startTime}–${chosenSlot.endTime} | שדרן: ${chosenSlot.broadcaster})`;
-      } else {
-        pEl.textContent = activeLive.length
-          ? "תוכנית משודרת כעת: שידור חי"
-          : "תוכנית משודרת כעת: לא מוגדרת תוכנית לשעה זו";
-      }
-
-      updateListenerTrackDisplay(
-        st.nowPlayingTrack || "",
-        st.nowPlayingArtist || "לא ידוע",
-        st.nowPlayingAlbum || "לא ידוע"
-      );
-    }
-
-    function ensureBroadcastMixerGraph() {
-      if (mixAudioCtx && mixDestNode && analyserNode && eqBassNode && eqMidNode && eqTrebleNode) return;
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-
-      mixAudioCtx = new AudioCtx();
-      mixDestNode = mixAudioCtx.createMediaStreamDestination();
-
-      eqBassNode = mixAudioCtx.createBiquadFilter();
-      eqBassNode.type = "lowshelf";
-      eqBassNode.frequency.value = 180;
-
-      eqMidNode = mixAudioCtx.createBiquadFilter();
-      eqMidNode.type = "peaking";
-      eqMidNode.frequency.value = 1000;
-      eqMidNode.Q.value = 1.0;
-
-      eqTrebleNode = mixAudioCtx.createBiquadFilter();
-      eqTrebleNode.type = "highshelf";
-      eqTrebleNode.frequency.value = 3200;
-
-      analyserNode = mixAudioCtx.createAnalyser();
-      analyserNode.fftSize = 256;
-
-      eqBassNode.connect(eqMidNode);
-      eqMidNode.connect(eqTrebleNode);
-      eqTrebleNode.connect(mixDestNode);
-      eqTrebleNode.connect(mixAudioCtx.destination);
-      eqTrebleNode.connect(analyserNode);
-
-      applyEqAndEchoSettings();
-      startMeterLoop();
-    }
-
-    function applyEqAndEchoSettings() {
-      const bass = Number(document.getElementById("eqBass").value || 0);
-      const mid = Number(document.getElementById("eqMid").value || 0);
-      const treble = Number(document.getElementById("eqTreble").value || 0);
-      const echoOn = Boolean(document.getElementById("chkMicEcho").checked);
-
-      document.getElementById("eqBassVal").textContent = `${bass}dB`;
-      document.getElementById("eqMidVal").textContent = `${mid}dB`;
-      document.getElementById("eqTrebleVal").textContent = `${treble}dB`;
-
-      if (eqBassNode && mixAudioCtx) eqBassNode.gain.setValueAtTime(bass, mixAudioCtx.currentTime);
-      if (eqMidNode && mixAudioCtx) eqMidNode.gain.setValueAtTime(mid, mixAudioCtx.currentTime);
-      if (eqTrebleNode && mixAudioCtx) eqTrebleNode.gain.setValueAtTime(treble, mixAudioCtx.currentTime);
-      if (echoWetGain && mixAudioCtx) {
-        echoWetGain.gain.setValueAtTime(echoOn ? 0.28 : 0, mixAudioCtx.currentTime);
-      }
-    }
-
-    document.getElementById("eqBass").addEventListener("input", applyEqAndEchoSettings);
-    document.getElementById("eqMid").addEventListener("input", applyEqAndEchoSettings);
-    document.getElementById("eqTreble").addEventListener("input", applyEqAndEchoSettings);
-    document.getElementById("chkMicEcho").addEventListener("change", applyEqAndEchoSettings);
-    document.getElementById("btnResetEq").addEventListener("click", () => {
-      document.getElementById("eqBass").value = "0";
-      document.getElementById("eqMid").value = "0";
-      document.getElementById("eqTreble").value = "0";
-      document.getElementById("chkMicEcho").checked = false;
-      applyEqAndEchoSettings();
+    document.getElementById("btnClearMeta").addEventListener("click", () => {
+      document.getElementById("metaTrackInput").value = "";
+      document.getElementById("metaArtistInput").value = "";
+      document.getElementById("metaAlbumInput").value = "";
+      socket.emit("broadcaster_now_playing", { trackName: "", artist: "לא ידוע", album: "לא ידוע" });
     });
-
-    function startMeterLoop() {
-      const bar = document.getElementById("masterLevelBar");
-      if (!bar || !analyserNode) return;
-      const dataArr = new Uint8Array(analyserNode.frequencyBinCount);
-      function tick() {
-        analyserNode.getByteFrequencyData(dataArr);
-        let sum = 0;
-        for (let i = 0; i < dataArr.length; i++) sum += dataArr[i];
-        const avg = dataArr.length ? (sum / dataArr.length) / 255 : 0;
-        const pct = Math.min(100, Math.round(avg * 165));
-        bar.style.width = `${pct}%`;
-        requestAnimationFrame(tick);
-      }
-      requestAnimationFrame(tick);
-    }
-
-    function connectAudioElementToMix(mediaEl) {
-      if (!mediaEl || !mixAudioCtx || !eqBassNode || wiredMediaElements.has(mediaEl)) return;
-      if (mixAudioCtx.state === "suspended") {
-        mixAudioCtx.resume().catch(() => {});
-      }
-      try {
-        const src = mixAudioCtx.createMediaElementSource(mediaEl);
-        src.connect(eqBassNode);
-        wiredMediaElements.add(mediaEl);
-      } catch (_) {}
-    }
-
-    function attachMicToBroadcastMix(stream) {
-      if (!stream) return;
-      ensureBroadcastMixerGraph();
-      if (!mixAudioCtx || !eqBassNode) return;
-      if (mixAudioCtx.state === "suspended") {
-        mixAudioCtx.resume().catch(() => {});
-      }
-      if (!micGainNode) {
-        const micSrc = mixAudioCtx.createMediaStreamSource(stream);
-        micGainNode = mixAudioCtx.createGain();
-        micSrc.connect(micGainNode);
-        micGainNode.connect(eqBassNode);
-
-        echoDelayNode = mixAudioCtx.createDelay(1.0);
-        echoDelayNode.delayTime.value = 0.22;
-        echoFeedbackGain = mixAudioCtx.createGain();
-        echoFeedbackGain.gain.value = 0.28;
-        echoWetGain = mixAudioCtx.createGain();
-        echoWetGain.gain.value = document.getElementById("chkMicEcho").checked ? 0.28 : 0;
-
-        micGainNode.connect(echoDelayNode);
-        echoDelayNode.connect(echoFeedbackGain);
-        echoFeedbackGain.connect(echoDelayNode);
-        echoDelayNode.connect(echoWetGain);
-        echoWetGain.connect(eqBassNode);
-      }
-      applyBroadcastAudioRules();
-      applyMixerLevels();
-      applyEqAndEchoSettings();
-    }
-
-    function playSoundEffect(fxKey, fxLabel) {
-      ensureBroadcastMixerGraph();
-      if (mixAudioCtx && mixAudioCtx.state === "suspended") {
-        mixAudioCtx.resume().catch(() => {});
-      }
-      if (mixAudioCtx && eqBassNode) {
-        const now = mixAudioCtx.currentTime;
-        if (fxKey === "applause") {
-          const bufLen = Math.floor(mixAudioCtx.sampleRate * 0.65);
-          const buf = mixAudioCtx.createBuffer(1, bufLen, mixAudioCtx.sampleRate);
-          const ch = buf.getChannelData(0);
-          for (let i = 0; i < bufLen; i++) {
-            const env = Math.sin((i / bufLen) * Math.PI);
-            ch[i] = (Math.random() * 2 - 1) * env * 0.45;
-          }
-          const noise = mixAudioCtx.createBufferSource();
-          noise.buffer = buf;
-          const filter = mixAudioCtx.createBiquadFilter();
-          filter.type = "bandpass";
-          filter.frequency.value = 1800;
-          noise.connect(filter);
-          filter.connect(eqBassNode);
-          noise.start(now);
-        } else if (fxKey === "drumroll") {
-          for (let i = 0; i < 10; i++) {
-            const osc = mixAudioCtx.createOscillator();
-            const g = mixAudioCtx.createGain();
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(110 + i * 6, now + i * 0.055);
-            g.gain.setValueAtTime(0.28, now + i * 0.055);
-            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.05);
-            osc.connect(g);
-            g.connect(eqBassNode);
-            osc.start(now + i * 0.055);
-            osc.stop(now + i * 0.055 + 0.052);
-          }
-        } else {
-          const notes = fxKey === "fanfare" ? [523.25, 659.25, 783.99, 1046.5] :
-                        fxKey === "chime" ? [880, 1174.66] :
-                        fxKey === "whoosh" ? [220, 660] : [440, 554.37, 659.25];
-          notes.forEach((freq, idx) => {
-            const osc = mixAudioCtx.createOscillator();
-            const g = mixAudioCtx.createGain();
-            osc.type = fxKey === "whoosh" ? "sawtooth" : "sine";
-            const t0 = now + idx * 0.09;
-            osc.frequency.setValueAtTime(freq, t0);
-            if (fxKey === "whoosh") {
-              osc.frequency.exponentialRampToValueAtTime(140, t0 + 0.25);
-            }
-            g.gain.setValueAtTime(0.22, t0);
-            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
-            osc.connect(g);
-            g.connect(eqBassNode);
-            osc.start(t0);
-            osc.stop(t0 + 0.25);
-          });
-        }
-      }
-      document.getElementById("soundboardStatus").textContent = `הופעל עכשיו: ${fxLabel}`;
-      socket.emit("trigger_sound_fx", { fxKey, fxLabel });
-      syncOutgoingStreamToAllPeers();
-    }
-
-    socket.on("sound_fx_triggered", ({ fxLabel }) => {
-      const el = document.getElementById("listenerLastFx");
-      if (el && fxLabel) {
-        el.textContent = `אפקט שידור חי: ${fxLabel}`;
-      }
-    });
-
-    function getVideoConstraintsFromSettings() {
-      const q = document.getElementById("videoQualitySelect").value || "720p";
-      const fps = Number(document.getElementById("videoFpsSelect").value || 24);
-      const dims = q === "360p"
-        ? { width: { ideal: 640 }, height: { ideal: 360 } }
-        : q === "1080p"
-          ? { width: { ideal: 1920 }, height: { ideal: 1080 } }
-          : { width: { ideal: 1280 }, height: { ideal: 720 } };
-      return { ...dims, frameRate: { ideal: fps, max: fps } };
-    }
-
-    function getFilterClassName(filterVal) {
-      if (filterVal === "grayscale") return "filter-grayscale";
-      if (filterVal === "contrast") return "filter-contrast";
-      if (filterVal === "night") return "filter-night";
-      return "";
-    }
-
-    function applyVisualStylesToStages() {
-      const st = currentVideoState;
-      const filterCls = getFilterClassName(st.videoFilter);
-      const staffPreview = document.getElementById("staffStudioPreview");
-      const listenerVideo = document.getElementById("listenerStudioVideo");
-      const staffClip = document.getElementById("staffClipVideo");
-      const listenerClip = document.getElementById("listenerClipVideo");
-
-      [staffPreview, listenerVideo].forEach((el) => {
-        if (!el) return;
-        el.classList.remove("filter-grayscale", "filter-contrast", "filter-night", "mirrored");
-        if (filterCls) el.classList.add(filterCls);
-        if (st.mirrorCamera && studioVideoMode === "camera") el.classList.add("mirrored");
-      });
-
-      [staffClip, listenerClip].forEach((el) => {
-        if (!el) return;
-        el.classList.remove("filter-grayscale", "filter-contrast", "filter-night");
-        if (filterCls) el.classList.add(filterCls);
-      });
-
-      const hasClip = Boolean(st.activeClip && st.activeClip.streamUrl);
-      const isSplit = st.layoutMode === "split";
-
-      const staffStage = document.getElementById("staffVideoStage");
-      const staffClipPane = document.getElementById("staffClipPane");
-      if (staffStage) staffStage.classList.toggle("split-mode", isSplit || hasClip);
-      if (staffClipPane) staffClipPane.classList.toggle("hidden", !(isSplit || hasClip));
-
-      const listenerStage = document.getElementById("listenerVideoStage");
-      const listenerClipPane = document.getElementById("listenerClipPane");
-      const listenerStudioPane = document.getElementById("listenerStudioPane");
-      const viewMode = (document.getElementById("listenerViewMode") || {}).value || "auto";
-
-      if (listenerStage) {
-        listenerStage.classList.toggle("hidden", viewMode === "audio_only");
-        listenerStage.classList.toggle("compact-mode", viewMode === "compact");
-        listenerStage.style.maxHeight = viewMode === "compact" ? "180px" : "440px";
-        listenerStage.classList.toggle("split-mode", isSplit || (hasClip && studioVideoActive));
-      }
-      if (listenerClipPane) listenerClipPane.classList.toggle("hidden", !hasClip);
-      if (listenerStudioPane) listenerStudioPane.classList.toggle("hidden", hasClip && !isSplit && !studioVideoActive);
-
-      const videoMuted = st.primaryAudioSource !== "video";
-      if (staffClip) staffClip.muted = true;
-      if (listenerClip) {
-        listenerClip.muted = videoMuted;
-        if (hasClip && listenerClip.src !== st.activeClip.streamUrl) {
-          listenerClip.src = st.activeClip.streamUrl;
-          listenerClip.play().catch(() => {});
-        } else if (!hasClip && listenerClip.src) {
-          listenerClip.pause();
-          listenerClip.src = "";
-        }
-      }
-
-      const remoteAudio = document.getElementById("remoteBroadcastAudio");
-      if (remoteAudio && hasClip) {
-        remoteAudio.muted = !videoMuted;
-      }
-
-      renderDraftOverlays();
-      renderLiveOverlays();
-    }
-
-    function applyPresetOverlayPosition() {
-      const preset = document.getElementById("overlayPresetPos").value;
-      const xInp = document.getElementById("overlayXInput");
-      const yInp = document.getElementById("overlayYInput");
-      if (preset === "top_right") { xInp.value = "10"; yInp.value = "8"; }
-      else if (preset === "top_left") { xInp.value = "62"; yInp.value = "8"; }
-      else if (preset === "bottom_right") { xInp.value = "10"; yInp.value = "82"; }
-      else if (preset === "bottom_left") { xInp.value = "62"; yInp.value = "82"; }
-      else if (preset === "center") { xInp.value = "35"; yInp.value = "45"; }
-    }
-    document.getElementById("overlayPresetPos").addEventListener("change", applyPresetOverlayPosition);
-
-    document.getElementById("btnAddDraftOverlay").addEventListener("click", () => {
-      const text = document.getElementById("overlayTextInput").value.trim();
-      if (!text) {
-        alert("כתוב קודם את טקסט הכיתוב");
-        return;
-      }
-      const x = Math.max(0, Math.min(90, Number(document.getElementById("overlayXInput").value || 10)));
-      const y = Math.max(0, Math.min(90, Number(document.getElementById("overlayYInput").value || 80)));
-      const color = document.getElementById("overlayTextColor").value || "#ffffff";
-      const bgColor = document.getElementById("overlayBgColor").value || "#0f172a";
-
-      draftOverlays.push({
-        id: `ov_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-        text,
-        x,
-        y,
-        color,
-        bgColor
-      });
-      document.getElementById("overlayTextInput").value = "";
-      renderDraftOverlays();
-    });
-
-    function removeDraftOverlay(id) {
-      draftOverlays = draftOverlays.filter((o) => o.id !== id);
-      renderDraftOverlays();
-    }
-
-    function renderDraftOverlays() {
-      const listEl = document.getElementById("draftOverlaysList");
-      const markerLayer = document.getElementById("staffDraftOverlaysLayer");
-      if (!listEl || !markerLayer) return;
-
-      markerLayer.innerHTML = draftOverlays
-        .map(
-          (ov) => `
-          <div class="draft-overlay-marker" style="left:${ov.x}%; top:${ov.y}%; color:${escapeAttr(ov.color)}; background:${escapeAttr(ov.bgColor)};">
-            ${escapeHtml(ov.text)} (${ov.x}%, ${ov.y}%)
-          </div>
-        `
-        )
-        .join("");
-
-      if (!draftOverlays.length) {
-        listEl.textContent = "אין כיתובים בטיוטה כרגע (המאזינים לא רואים כיתובים עד שתלחץ על 'הפעל / עדכן כיתובים בשידור').";
-        return;
-      }
-
-      listEl.innerHTML = draftOverlays
-        .map(
-          (ov) => `
-          <div class="item-row">
-            <span>
-              <span style="display:inline-block; padding:2px 8px; border-radius:6px; color:${escapeAttr(ov.color)}; background:${escapeAttr(ov.bgColor)}; font-weight:700;">
-                ${escapeHtml(ov.text)}
-              </span>
-              <span class="muted"> | מיקום: X=${ov.x}%, Y=${ov.y}%</span>
-            </span>
-            <button class="danger small" onclick="removeDraftOverlay('${escapeAttr(ov.id)}')">מחק מטיוטה</button>
-          </div>
-        `
-        )
-        .join("");
-    }
-
-    function renderLiveOverlays() {
-      const listenerLayer = document.getElementById("listenerLiveOverlaysLayer");
-      const summaryEl = document.getElementById("liveOverlaysSummary");
-      if (listenerLayer) {
-        listenerLayer.innerHTML = (liveOverlays || [])
-          .map(
-            (ov) => `
-            <div class="live-overlay-item" style="left:${ov.x}%; top:${ov.y}%; color:${escapeAttr(ov.color)}; background:${escapeAttr(ov.bgColor)};">
-              ${escapeHtml(ov.text)}
-            </div>
-          `
-          )
-          .join("");
-      }
-      if (summaryEl) {
-        summaryEl.textContent = liveOverlays.length
-          ? `כרגע מוצגים למאזינים ${liveOverlays.length} כיתובים חיים על הווידאו.`
-          : "כרגע אין כיתובים פעילים על מסך המאזינים.";
-      }
-    }
-
-    document.getElementById("btnPushOverlaysLive").addEventListener("click", () => {
-      socket.emit("update_video_broadcast_state", { liveOverlays: draftOverlays });
-    });
-
-    document.getElementById("btnClearLiveOverlays").addEventListener("click", () => {
-      socket.emit("update_video_broadcast_state", { liveOverlays: [] });
-    });
-
-    document.getElementById("btnApplyVideoSettings").addEventListener("click", async () => {
-      const layoutMode = document.getElementById("videoLayoutMode").value;
-      const primaryAudioSource = document.getElementById("primaryAudioSource").value;
-      const videoQuality = document.getElementById("videoQualitySelect").value;
-      const videoFps = Number(document.getElementById("videoFpsSelect").value || 24);
-      const videoFilter = document.getElementById("videoFilterSelect").value;
-      const mirrorCamera = Boolean(document.getElementById("chkMirrorCamera").checked);
-
-      socket.emit("update_video_broadcast_state", {
-        layoutMode,
-        primaryAudioSource,
-        videoQuality,
-        videoFps,
-        videoFilter,
-        mirrorCamera
-      });
-
-      if (studioVideoStream && studioVideoMode === "camera") {
-        try {
-          const track = studioVideoStream.getVideoTracks()[0];
-          if (track && track.applyConstraints) {
-            await track.applyConstraints(getVideoConstraintsFromSettings());
-          }
-        } catch (_) {}
-      }
-    });
-
-    document.getElementById("listenerViewMode").addEventListener("change", applyVisualStylesToStages);
-
-    function renderDriveVideosList() {
-      const box = document.getElementById("driveVideosList");
-      if (!box) return;
-      if (!driveVideos || !driveVideos.length) {
-        box.textContent = "אין סרטונים בתיקיית סרטונים_לשידור כרגע. ניתן להעלות סרטון למעלה.";
-        return;
-      }
-      box.innerHTML = driveVideos
-        .map(
-          (v) => `
-          <div class="item-row">
-            <span>🎬 <strong>${escapeHtml(v.name)}</strong></span>
-            <div class="row">
-              <button class="ok small" onclick="playDriveClipInStage('${escapeAttr(v.id)}', '${escapeAttr(v.name)}', '${escapeAttr(v.streamUrl || "")}')">הפעל סרטון לשידור</button>
-            </div>
-          </div>
-        `
-        )
-        .join("");
-    }
-
-    async function playDriveClipInStage(fileId, name, fallbackUrl = "") {
-      const streamUrl = await resolvePlayableMediaUrl(fileId, fallbackUrl);
-      const staffClip = document.getElementById("staffClipVideo");
-      if (staffClip) {
-        staffClip.src = streamUrl;
-        staffClip.muted = true;
-        staffClip.play().catch(() => {});
-      }
-      const nextLayout = document.getElementById("videoLayoutMode").value || "split";
-      socket.emit("update_video_broadcast_state", {
-        layoutMode: nextLayout,
-        activeClip: { id: fileId, name, streamUrl }
-      });
-    }
-
-    document.getElementById("btnStopClipPlayback").addEventListener("click", () => {
-      const staffClip = document.getElementById("staffClipVideo");
-      if (staffClip) {
-        staffClip.pause();
-        staffClip.src = "";
-      }
-      socket.emit("update_video_broadcast_state", { activeClip: null });
-    });
-
-    document.getElementById("btnUploadVideoToDrive").addEventListener("click", async () => {
-      const inp = document.getElementById("driveVideoUploadInput");
-      const statusEl = document.getElementById("videoUploadStatus");
-      const file = inp.files && inp.files[0];
-      if (!file) {
-        alert("בחר קובץ וידאו להעלאה לתיקיית הסרטונים בדרייב");
-        return;
-      }
-      statusEl.textContent = "מעלה סרטון לתיקיית סרטונים_לשידור בדרייב...";
-      statusEl.style.color = "#38bdf8";
-
-      try {
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const s = String(reader.result || "");
-            const idx = s.indexOf(",");
-            resolve(idx >= 0 ? s.slice(idx + 1) : s);
-          };
-          reader.onerror = () => reject(new Error("קריאת הסרטון נכשלה"));
-          reader.readAsDataURL(file);
-        });
-
-        const data = String(APPS_SCRIPT_URL || "").trim()
-          ? await callAppsScript({
-              action: "upload_video_file",
-              fileName: file.name,
-              mimeType: file.type || "video/mp4",
-              base64
-            })
-          : await (await fetch(`${SERVER_URL}/api/videos/upload`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                fileName: file.name,
-                mimeType: file.type || "video/mp4",
-                base64
-              })
-            })).json();
-
-        if (!data.success) {
-          statusEl.textContent = data.error || "שגיאה בהעלאת הסרטון";
-          statusEl.style.color = "#fca5a5";
-          return;
-        }
-        driveVideos = data.videos || [];
-        inp.value = "";
-        statusEl.textContent = "הסרטון הועלה בהצלחה לתיקיית סרטונים_לשידור!";
-        statusEl.style.color = "#86efac";
-        renderDriveVideosList();
-      } catch (err) {
-        statusEl.textContent = err && err.message ? err.message : "שגיאה בהעלאת הסרטון";
-        statusEl.style.color = "#fca5a5";
-      }
-    });
-
-    document.getElementById("btnRefreshDriveVideos").addEventListener("click", async () => {
-      try {
-        const data = String(APPS_SCRIPT_URL || "").trim()
-          ? await callAppsScript({ action: "list_drive_videos" })
-          : await (await fetch(`${SERVER_URL}/api/videos/list`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({})
-            })).json();
-
-        if (data && data.success && Array.isArray(data.videos)) {
-          driveVideos = data.videos;
-          renderDriveVideosList();
-        }
-      } catch (_) {}
-    });
-
-    function getOutgoingBroadcastStream() {
-      const tracks = [];
-      if (mixDestNode && mixDestNode.stream) {
-        mixDestNode.stream.getAudioTracks().forEach((t) => tracks.push(t));
-      } else if (localMicStream) {
-        localMicStream.getAudioTracks().forEach((t) => tracks.push(t));
-      }
-      if (studioVideoStream) {
-        studioVideoStream.getVideoTracks().forEach((t) => tracks.push(t));
-      }
-      return tracks.length ? new MediaStream(tracks) : localMicStream;
-    }
-
-    function syncOutgoingStreamToAllPeers() {
-      const outStream = getOutgoingBroadcastStream();
-      if (!outStream) return;
-      const outAudioTrack = outStream.getAudioTracks()[0] || null;
-      const outVideoTrack = outStream.getVideoTracks()[0] || null;
-
-      peerConnections.forEach((pc) => {
-        if (outAudioTrack) {
-          const audioSender = pc.getSenders().find((s) => s.track && s.track.kind === "audio");
-          if (audioSender) audioSender.replaceTrack(outAudioTrack).catch(() => {});
-          else pc.addTrack(outAudioTrack, outStream);
-        }
-        if (outVideoTrack) {
-          const videoSender = pc.getSenders().find((s) => s.track && s.track.kind === "video");
-          if (videoSender) videoSender.replaceTrack(outVideoTrack).catch(() => {});
-          else pc.addTrack(outVideoTrack, outStream);
-        }
-      });
-    }
-
-    async function startStudioVideo(mode) {
-      try {
-        stopStudioVideo(false);
-        if (mode === "screen") {
-          const fps = Number(document.getElementById("videoFpsSelect").value || 24);
-          studioVideoStream = await navigator.mediaDevices.getDisplayMedia({
-            video: { frameRate: { ideal: fps, max: fps } },
-            audio: false
-          });
-        } else {
-          studioVideoStream = await navigator.mediaDevices.getUserMedia({
-            video: getVideoConstraintsFromSettings(),
-            audio: false
-          });
-        }
-        studioVideoActive = true;
-        studioVideoMode = mode;
-        const preview = document.getElementById("staffStudioPreview");
-        if (preview) {
-          preview.srcObject = studioVideoStream;
-          preview.play().catch(() => {});
-        }
-        socket.emit("studio_video_state", { active: true, mode });
-        applyVisualStylesToStages();
-        syncOutgoingStreamToAllPeers();
-      } catch (_) {
-        alert("לא ניתן להפעיל מצלמה או שיתוף מסך");
-      }
-    }
-
-    function stopStudioVideo(notifyServer = true) {
-      if (studioVideoStream) {
-        studioVideoStream.getTracks().forEach((t) => t.stop());
-        studioVideoStream = null;
-      }
-      studioVideoActive = false;
-      studioVideoMode = "none";
-      const preview = document.getElementById("staffStudioPreview");
-      if (preview) preview.srcObject = null;
-      if (notifyServer) {
-        socket.emit("studio_video_state", { active: false, mode: "none" });
-      }
-      applyVisualStylesToStages();
-    }
-
-    document.getElementById("btnStartCamera").addEventListener("click", () => startStudioVideo("camera"));
-    document.getElementById("btnShareScreen").addEventListener("click", () => startStudioVideo("screen"));
-    document.getElementById("btnStopVideo").addEventListener("click", () => stopStudioVideo(true));
-
-    socket.on("studio_video_updated", ({ active, mode, broadcasterSocketId }) => {
-      studioVideoActive = Boolean(active);
-      studioVideoMode = mode || "none";
-      const badge = document.getElementById("videoStatusBadge");
-      if (badge) {
-        badge.textContent = active
-          ? `וידאו אולפן: ${mode === "screen" ? "שיתוף מסך" : "מצלמה"}`
-          : "וידאו אולפן: כבוי";
-        badge.className = active ? "badge b-live" : "badge b-off";
-      }
-      const ph = document.getElementById("listenerVideoPlaceholder");
-      const vid = document.getElementById("listenerStudioVideo");
-      if (!active && ph && vid) {
-        vid.srcObject = null;
-        vid.classList.add("hidden");
-        ph.classList.remove("hidden");
-        ph.textContent = "שידור הווידאו מהאולפן הסתיים (אודיו בלבד).";
-      } else if (active && broadcasterSocketId && !document.getElementById("listenerScreen").classList.contains("hidden")) {
-        openCallPeerConnection(broadcasterSocketId, true);
-      } else if (active && broadcasterSocketId && currentUser && ["producer", "admin", "main_admin"].includes(currentUser.role)) {
-        document.getElementById("producerBroadcasterScreenPane").classList.remove("hidden");
-        openCallPeerConnection(broadcasterSocketId, true, "producerWatchingBroadcasterVideo");
-      }
-    });
-
-    async function loadDriveTrackToDeck(driveFileId, fileName, deck, artist = "לא ידוע", album = "לא ידוע", indexInFolder = -1, fallbackUrl = "") {
-      const cleanId = extractDriveFileId(driveFileId || fallbackUrl);
-      if (!cleanId && !fallbackUrl) {
-        alert("מזהה קובץ Drive לא תקין");
-        return;
-      }
-      ensureBroadcastMixerGraph();
-      if (mixAudioCtx && mixAudioCtx.state === "suspended") {
-        mixAudioCtx.resume().catch(() => {});
-      }
-      if (indexInFolder >= 0) {
-        currentAutoDjIndex = indexInFolder;
-      }
-
-      const cleanArtist = String(artist || "").trim() || "לא ידוע";
-      const cleanAlbum = String(album || "").trim() || "לא ידוע";
-      const streamUrl = await resolvePlayableMediaUrl(cleanId, fallbackUrl);
-      const targetAudio = deck === "B" ? deckBAudio : deckAAudio;
-      const titleEl = document.getElementById(deck === "B" ? "deckBTitle" : "deckATitle");
-
-      targetAudio.crossOrigin = "anonymous";
-      targetAudio.src = streamUrl;
-      connectAudioElementToMix(targetAudio);
-
-      if (titleEl) {
-        titleEl.textContent = `${fileName} | זמר: ${cleanArtist} | אלבום: ${cleanAlbum}`;
-      }
-      document.getElementById("nowPlayingLabel").textContent =
-        `מתנגן במיקסר (ערוץ ${deck}): ${fileName} (זמר: ${cleanArtist}, אלבום: ${cleanAlbum})`;
-
-      targetAudio.play().catch(() => {
-        alert("לא הצלחנו לנגן את הקובץ ישירות. ודא שהקובץ משותף ב-Drive.");
-      });
-
-      publishNowPlayingMeta(fileName, cleanArtist, cleanAlbum);
-      applyMixerLevels();
-      syncOutgoingStreamToAllPeers();
-    }
-
-    function playNextAutoDjTrack() {
-      const autoDj = document.getElementById("chkAutoDj");
-      if (!autoDj || !autoDj.checked) return;
-
-      if (playlistQueue.length > 0) {
-        const nextItem = playlistQueue.shift();
-        renderPlaylistQueue();
-        loadDriveTrackToDeck(
-          nextItem.driveFileId || nextItem.id,
-          nextItem.name,
-          "A",
-          nextItem.artist || "לא ידוע",
-          nextItem.album || "לא ידוע",
-          -1,
-          nextItem.streamUrl || ""
-        );
-        return;
-      }
-
-      const files = (activeFolderNode && Array.isArray(activeFolderNode.files)) ? activeFolderNode.files : [];
-      if (!files.length) return;
-      const nextIdx = (currentAutoDjIndex + 1) % files.length;
-      const nextFile = files[nextIdx];
-      if (!nextFile) return;
-      loadDriveTrackToDeck(
-        nextFile.driveFileId || nextFile.id,
-        nextFile.name,
-        "A",
-        nextFile.artist || "לא ידוע",
-        nextFile.album || "לא ידוע",
-        nextIdx,
-        nextFile.streamUrl || ""
-      );
-    }
-
-    deckAAudio.addEventListener("ended", playNextAutoDjTrack);
-    deckBAudio.addEventListener("ended", playNextAutoDjTrack);
-
-    function addFileToQueueByIndex(idx) {
-      if (!activeFolderNode || !activeFolderNode.files || !activeFolderNode.files[idx]) return;
-      const f = activeFolderNode.files[idx];
-      playlistQueue.push({ ...f });
-      renderPlaylistQueue();
-    }
-
-    function addCatalogFileToQueue(catalogIdx) {
-      const f = allAudioFilesCatalog[catalogIdx];
-      if (!f) return;
-      playlistQueue.push({ ...f });
-      renderPlaylistQueue();
-    }
-
-    function moveQueueItemToTop(qIdx) {
-      if (qIdx <= 0 || qIdx >= playlistQueue.length) return;
-      const [item] = playlistQueue.splice(qIdx, 1);
-      playlistQueue.unshift(item);
-      renderPlaylistQueue();
-    }
-
-    function removeQueueItem(qIdx) {
-      playlistQueue.splice(qIdx, 1);
-      renderPlaylistQueue();
-    }
-
-    function playQueueItemNow(qIdx) {
-      const item = playlistQueue[qIdx];
-      if (!item) return;
-      playlistQueue.splice(qIdx, 1);
-      renderPlaylistQueue();
-      loadDriveTrackToDeck(
-        item.driveFileId || item.id,
-        item.name,
-        "A",
-        item.artist || "לא ידוע",
-        item.album || "לא ידוע",
-        -1,
-        item.streamUrl || ""
-      );
-    }
-
-    function renderPlaylistQueue() {
-      const box = document.getElementById("playlistQueueList");
-      if (!box) return;
-      if (!playlistQueue.length) {
-        box.textContent = "התור ריק. לחץ \"+ לתור\" ליד כל שיר כדי לבנות רשימת שידור.";
-        return;
-      }
-      box.innerHTML = playlistQueue
-        .map(
-          (item, idx) => `
-          <div class="item-row">
-            <span>
-              <strong>#${idx + 1}</strong> 🎵 <strong>${escapeHtml(item.name)}</strong>
-              <span class="muted"> | זמר: ${escapeHtml(item.artist || "לא ידוע")}</span>
-            </span>
-            <div class="row">
-              <button class="ok small" onclick="playQueueItemNow(${idx})">נגן ב-A</button>
-              ${idx > 0 ? `<button class="secondary small" onclick="moveQueueItemToTop(${idx})">⬆ לראש התור</button>` : ""}
-              <button class="danger small" onclick="removeQueueItem(${idx})">הסר</button>
-            </div>
-          </div>
-        `
-        )
-        .join("");
-    }
-
-    document.getElementById("btnPlayNextInQueue").addEventListener("click", () => {
-      if (!playlistQueue.length) {
-        alert("תור השירים ריק");
-        return;
-      }
-      playQueueItemNow(0);
-    });
-
-    document.getElementById("btnClearQueue").addEventListener("click", () => {
-      playlistQueue = [];
-      renderPlaylistQueue();
-    });
-
-    function applyMixerLevels() {
-      const volA = Number(document.getElementById("deckAVol").value || 80) / 100;
-      const volB = Number(document.getElementById("deckBVol").value || 80) / 100;
-      const cf = Number(document.getElementById("mixerCrossfade").value || 50) / 100;
-
-      const gainA = cf <= 0.5 ? 1 : (1 - cf) * 2;
-      const gainB = cf >= 0.5 ? 1 : cf * 2;
-
-      const duckChk = document.getElementById("chkAutoDuck");
-      const isMicSpeaking = Boolean(
-        duckChk &&
-        duckChk.checked &&
-        currentUser &&
-        myMode === "LIVE" &&
-        micEnabled &&
-        localMicStream &&
-        !(latestState && latestState.isBroadcastStopped)
-      );
-      const duckFactor = isMicSpeaking ? 0.25 : 1;
-
-      deckAAudio.volume = Math.max(0, Math.min(1, volA * gainA * duckFactor));
-      deckBAudio.volume = Math.max(0, Math.min(1, volB * gainB * duckFactor));
-
-      document.getElementById("deckAVolLabel").textContent = `${Math.round(volA * 100)}%`;
-      document.getElementById("deckBVolLabel").textContent = `${Math.round(volB * 100)}%`;
-
-      const cfLabel = document.getElementById("crossfadeLabel");
-      if (cf < 0.42) cfLabel.textContent = "ערוץ A";
-      else if (cf > 0.58) cfLabel.textContent = "ערוץ B";
-      else cfLabel.textContent = "מרכז";
-    }
-
-    document.getElementById("btnAutoCrossfade").addEventListener("click", () => {
-      const slider = document.getElementById("mixerCrossfade");
-      const currentVal = Number(slider.value || 50);
-      const targetVal = currentVal < 50 ? 100 : 0;
-      const step = targetVal > currentVal ? 5 : -5;
-      let val = currentVal;
-      const timer = setInterval(() => {
-        val += step;
-        if ((step > 0 && val >= targetVal) || (step < 0 && val <= targetVal)) {
-          val = targetVal;
-          clearInterval(timer);
-        }
-        slider.value = String(val);
-        applyMixerLevels();
-      }, 45);
-    });
-
-    document.getElementById("btnDeckAPlay").addEventListener("click", () => {
-      ensureBroadcastMixerGraph();
-      if (!deckAAudio.src) return;
-      connectAudioElementToMix(deckAAudio);
-      if (deckAAudio.paused) deckAAudio.play().catch(() => {});
-      else deckAAudio.pause();
-    });
-    document.getElementById("btnDeckAStop").addEventListener("click", () => {
-      deckAAudio.pause();
-      deckAAudio.currentTime = 0;
-      if (deckBAudio.paused) publishNowPlayingMeta("", "לא ידוע", "לא ידוע");
-    });
-    document.getElementById("btnDeckBPlay").addEventListener("click", () => {
-      ensureBroadcastMixerGraph();
-      if (!deckBAudio.src) return;
-      connectAudioElementToMix(deckBAudio);
-      if (deckBAudio.paused) deckBAudio.play().catch(() => {});
-      else deckBAudio.pause();
-    });
-    document.getElementById("btnDeckBStop").addEventListener("click", () => {
-      deckBAudio.pause();
-      deckBAudio.currentTime = 0;
-      if (deckAAudio.paused) publishNowPlayingMeta("", "לא ידוע", "לא ידוע");
-    });
-    document.getElementById("deckAVol").addEventListener("input", applyMixerLevels);
-    document.getElementById("deckBVol").addEventListener("input", applyMixerLevels);
-    document.getElementById("mixerCrossfade").addEventListener("input", applyMixerLevels);
-
-    document.getElementById("btnClearNowPlaying").addEventListener("click", () => {
-      document.getElementById("nowPlayingLabel").textContent = "בחר קובץ מהתיקייה או מתור השירים (או טען ל-Deck A / Deck B)";
-      publishNowPlayingMeta("", "לא ידוע", "לא ידוע");
-    });
-
-    function renderArchiveLists() {
-      const staffBox = document.getElementById("staffArchiveList");
-      const listenerBox = document.getElementById("listenerArchiveList");
-
-      const driveRows = (driveRecordings || []).map((rec) => {
-        const directUrl = objectUrlByFileId.get(rec.id) || rec.streamUrl || `${SERVER_URL}/api/drive/stream/${encodeURIComponent(rec.id)}`;
-        return `
-          <div class="item-row">
-            <span>☁️ <strong>${escapeHtml(rec.title)}</strong> <span class="muted">(ב-Google Drive${rec.dateStr ? ` | ${escapeHtml(rec.dateStr)}` : ""})</span></span>
-            <audio controls src="${escapeAttr(directUrl)}" style="height:36px; max-width:280px;"></audio>
-          </div>
-        `;
-      });
-
-      const localRows = localArchiveRecordings.map((rec) => `
-        <div class="item-row">
-          <span>🎙️ <strong>${escapeHtml(rec.title)}</strong> <span class="muted">(בהפעלה הנוכחית | ${escapeHtml(rec.dateStr)})</span></span>
-          <audio controls src="${escapeAttr(rec.url)}" style="height:36px; max-width:280px;"></audio>
-        </div>
-      `);
-
-      const combined = [...driveRows, ...localRows];
-      if (!combined.length) {
-        if (staffBox) staffBox.textContent = "אין הקלטות עדיין.";
-        if (listenerBox) listenerBox.textContent = "אין הקלטות שמורות כרגע. כשצוות האולפן מקליט שידור, ההקלטות יופיעו כאן להאזנה.";
-        return;
-      }
-      const html = combined.join("");
-      if (staffBox) staffBox.innerHTML = html;
-      if (listenerBox) listenerBox.innerHTML = html;
-    }
-
-    document.getElementById("btnStartRecording").addEventListener("click", () => {
-      if (mediaRecorder && mediaRecorder.state === "recording") {
-        alert("ההקלטה כבר פעילה");
-        return;
-      }
-      ensureBroadcastMixerGraph();
-      const streamToRec = getOutgoingBroadcastStream();
-      if (!streamToRec) {
-        alert("הפעל קודם מיקרופון או נגן שיר במיקסר כדי להקליט");
-        return;
-      }
-      try {
-        recordedChunks = [];
-        lastRecordedBlob = null;
-        mediaRecorder = new MediaRecorder(streamToRec);
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
-        };
-        mediaRecorder.onstop = () => {
-          const blob = new Blob(recordedChunks, { type: "audio/webm" });
-          lastRecordedBlob = blob;
-          const url = URL.createObjectURL(blob);
-          const customTitle = document.getElementById("recordingTitleInput").value.trim();
-          const title = customTitle || `הקלטת שידור #${localArchiveRecordings.length + 1}`;
-          const dateStr = new Date().toLocaleString("he-IL");
-          localArchiveRecordings.unshift({ id: `rec_${Date.now()}`, title, dateStr, url, blob });
-          document.getElementById("recordingStatusText").textContent =
-            `ההקלטה "${title}" מוכנה! אפשר לשמור אותה ל-Google Drive בלחיצה על "שמור הקלטה ל-Google Drive".`;
-          document.getElementById("recordingStatusText").style.color = "#86efac";
-          renderArchiveLists();
-        };
-        mediaRecorder.start();
-        document.getElementById("recordingStatusText").textContent = "מקליט שידור עכשיו...";
-        document.getElementById("recordingStatusText").style.color = "#fca5a5";
-      } catch (_) {
-        alert("הדפדפן לא תומך בהקלטת זרם זה");
-      }
-    });
-
-    document.getElementById("btnStopRecording").addEventListener("click", () => {
-      if (mediaRecorder && mediaRecorder.state === "recording") {
-        mediaRecorder.stop();
-      }
-    });
-
-    document.getElementById("btnSaveRecordingToDrive").addEventListener("click", async () => {
-      const latestLocal = localArchiveRecordings[0];
-      const blobToSave = lastRecordedBlob || (latestLocal && latestLocal.blob);
-      if (!blobToSave) {
-        alert("אין הקלטה מוכנה לשמירה. הקלט קודם ולחץ על סיים הקלטה.");
-        return;
-      }
-      const titleInput = document.getElementById("recordingTitleInput").value.trim();
-      const title = titleInput || (latestLocal && latestLocal.title) || `הקלטת שידור ${Date.now()}`;
-      const statusEl = document.getElementById("recordingStatusText");
-      statusEl.textContent = "שומר הקלטה ל-Google Drive...";
-      statusEl.style.color = "#38bdf8";
-
-      try {
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const s = String(reader.result || "");
-            const idx = s.indexOf(",");
-            resolve(idx >= 0 ? s.slice(idx + 1) : s);
-          };
-          reader.onerror = () => reject(new Error("קריאת ההקלטה נכשלה"));
-          reader.readAsDataURL(blobToSave);
-        });
-
-        const payload = {
-          title,
-          mimeType: blobToSave.type || "audio/webm",
-          base64,
-          recordedBy: currentUser ? currentUser.username : "אולפן"
-        };
-
-        const data = String(APPS_SCRIPT_URL || "").trim()
-          ? await callAppsScript({ action: "save_recording_to_drive", ...payload })
-          : await (await fetch(`${SERVER_URL}/api/recordings/save`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            })).json();
-
-        if (!data.success) {
-          statusEl.textContent = data.error || "שגיאה בשמירה לדרייב";
-          statusEl.style.color = "#fca5a5";
-          return;
-        }
-        if (Array.isArray(data.recordings)) {
-          driveRecordings = data.recordings;
-        }
-        document.getElementById("recordingTitleInput").value = "";
-        statusEl.textContent = `ההקלטה "${title}" נשמרה לצמיתות בתיקיית הקלטות_שידור ב-Drive!`;
-        statusEl.style.color = "#86efac";
-        renderArchiveLists();
-      } catch (err) {
-        statusEl.textContent = err && err.message ? err.message : "שגיאה בשמירה ל-Drive";
-        statusEl.style.color = "#fca5a5";
-      }
-    });
-
-    document.getElementById("btnRefreshRecordings").addEventListener("click", async () => {
-      try {
-        const data = String(APPS_SCRIPT_URL || "").trim()
-          ? await callAppsScript({ action: "list_drive_recordings" })
-          : await (await fetch(`${SERVER_URL}/api/recordings/list`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({})
-            })).json();
-
-        if (data && data.success && Array.isArray(data.recordings)) {
-          driveRecordings = data.recordings;
-          renderArchiveLists();
-        }
-      } catch (_) {}
-    });
-
-    function renderPollViews(poll) {
-      currentActivePoll = poll || null;
-      const staffBox = document.getElementById("staffPollResultsBox");
-      const listenerBox = document.getElementById("listenerPollBox");
-
-      if (!poll) {
-        if (staffBox) staffBox.innerHTML = `<div class="muted">אין כרגע סקר פעיל.</div>`;
-        if (listenerBox) listenerBox.innerHTML = `<div class="muted">אין כרגע סקר פעיל באולפן.</div>`;
-        return;
-      }
-
-      const total = Number(poll.totalVotes || 0);
-      const opts = Array.isArray(poll.options) ? poll.options : [];
-
-      if (staffBox) {
-        staffBox.innerHTML = `
-          <div style="font-weight:700; margin-bottom:8px;">📊 ${escapeHtml(poll.question)} <span class="muted">(${total} הצבעות)</span></div>
-          ${opts
-            .map((o) => {
-              const pct = total > 0 ? Math.round((o.votes / total) * 100) : 0;
-              return `
-                <div style="margin-bottom:8px;">
-                  <div class="row" style="justify-content:space-between; font-size:13px;">
-                    <span>${escapeHtml(o.label)}</span>
-                    <strong>${o.votes} (${pct}%)</strong>
-                  </div>
-                  <div class="poll-bar-bg"><div class="poll-bar-fill" style="width:${pct}%;"></div></div>
-                </div>
-              `;
-            })
-            .join("")}
-        `;
-      }
-
-      if (listenerBox) {
-        listenerBox.innerHTML = `
-          <div style="font-weight:700; margin-bottom:8px;">📊 ${escapeHtml(poll.question)} <span class="muted">(${total} הצבעות)</span></div>
-          ${opts
-            .map((o, idx) => {
-              const pct = total > 0 ? Math.round((o.votes / total) * 100) : 0;
-              return `
-                <div style="margin-bottom:10px;">
-                  <div class="row" style="justify-content:space-between;">
-                    <button class="ok small" onclick="voteInActivePoll(${idx})">הצבע: ${escapeHtml(o.label)}</button>
-                    <strong>${o.votes} (${pct}%)</strong>
-                  </div>
-                  <div class="poll-bar-bg"><div class="poll-bar-fill" style="width:${pct}%;"></div></div>
-                </div>
-              `;
-            })
-            .join("")}
-        `;
-      }
-    }
-
-    function voteInActivePoll(optionIndex) {
-      socket.emit("vote_poll", { optionIndex });
-    }
-
-    document.getElementById("btnStartPoll").addEventListener("click", () => {
-      const question = document.getElementById("pollQuestionInput").value.trim();
-      const rawOpts = document.getElementById("pollOptionsInput").value;
-      const options = rawOpts.split(",").map((s) => s.trim()).filter(Boolean);
-      if (!question || options.length < 2) {
-        alert("הזן שאלה ולפחות 2 אפשרויות מופרדות בפסיק");
-        return;
-      }
-      socket.emit("create_poll", { question, options });
-      document.getElementById("pollQuestionInput").value = "";
-      document.getElementById("pollOptionsInput").value = "";
-    });
-
-    document.getElementById("btnClosePoll").addEventListener("click", () => {
-      socket.emit("close_poll");
-    });
-
-    socket.on("connect", () => {
-      const el = document.getElementById("connStatus");
-      el.textContent = "מחובר לשרת";
-      el.className = "badge b-live";
-      if (currentUser) {
-        socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode: myMode });
-      }
-      if (!document.getElementById("listenerScreen").classList.contains("hidden")) {
-        const name = document.getElementById("listenerName").value.trim() || "מאזין";
-        socket.emit("listener_join", { name });
-      }
-    });
-
-    socket.on("disconnect", () => {
-      const el = document.getElementById("connStatus");
-      el.textContent = "מנותק מהשרת";
-      el.className = "badge b-stop";
-    });
-
-    socket.on("staff_mode_updated", ({ mode, reason }) => {
-      myMode = mode;
-      renderModeBadge();
-      applyBroadcastAudioRules();
-      applyMixerLevels();
-      if (reason) alert(reason);
-    });
-
-    socket.on("schedules_updated", ({ schedules }) => {
-      if (!String(APPS_SCRIPT_URL || "").trim() && Array.isArray(schedules)) {
-        cachedSchedules = schedules;
-        renderAllScheduleViews();
-        if (latestState) updateListenerLiveInfo(latestState);
-      }
-    });
-
-    socket.on("now_playing_track", ({ trackName, artist, album }) => {
-      updateListenerTrackDisplay(trackName || "", artist || "לא ידוע", album || "לא ידוע");
-    });
-
-    socket.on("system_state", (st) => {
-      latestState = st;
-      if (!String(APPS_SCRIPT_URL || "").trim() && Array.isArray(st.schedules)) {
-        cachedSchedules = st.schedules;
-      }
-      if (!String(APPS_SCRIPT_URL || "").trim() && Array.isArray(st.driveRecordings)) {
-        driveRecordings = st.driveRecordings;
-        renderArchiveLists();
-      }
-      if (!String(APPS_SCRIPT_URL || "").trim() && Array.isArray(st.driveVideos)) {
-        driveVideos = st.driveVideos;
-        renderDriveVideosList();
-      }
-      if (st.videoBroadcastState) {
-        currentVideoState = {
-          layoutMode: st.videoBroadcastState.layoutMode || "single",
-          videoFilter: st.videoBroadcastState.videoFilter || "none",
-          primaryAudioSource: st.videoBroadcastState.primaryAudioSource || "mixer",
-          videoQuality: st.videoBroadcastState.videoQuality || "720p",
-          videoFps: Number(st.videoBroadcastState.videoFps || 24),
-          mirrorCamera: Boolean(st.videoBroadcastState.mirrorCamera),
-          activeClip: st.videoBroadcastState.activeClip || null
-        };
-        liveOverlays = Array.isArray(st.videoBroadcastState.liveOverlays)
-          ? st.videoBroadcastState.liveOverlays
-          : [];
-        applyVisualStylesToStages();
-      }
-
-      renderPollViews(st.activePoll || null);
-
-      const vBadge = document.getElementById("videoStatusBadge");
-      if (vBadge) {
-        const hasClipNow = Boolean(currentVideoState.activeClip && currentVideoState.activeClip.streamUrl);
-        vBadge.textContent = st.studioVideoActive
-          ? `וידאו אולפן: ${st.studioVideoMode === "screen" ? "שיתוף מסך" : "מצלמה"}`
-          : hasClipNow
-            ? "וידאו: סרטון מדרייב"
-            : "וידאו אולפן: כבוי";
-        vBadge.className = (st.studioVideoActive || hasClipNow) ? "badge b-live" : "badge b-off";
-      }
-      renderBroadcastBanner(st.isBroadcastStopped);
-      renderQuotas(st);
-      renderWaitingCallers(st.waitingCallers || []);
-      renderLines(st.lines || {});
-      renderScreens(st.users || []);
-      updateProducerTargetBroadcasters(st.users || []);
-      renderAllScheduleViews();
-      updateListenerLiveInfo(st);
-      applyBroadcastAudioRules();
-      applyMixerLevels();
-    });
-
-    function updateProducerTargetBroadcasters(users) {
-      const sel = document.getElementById("producerTargetBroadcasterSelect");
-      if (!sel) return;
-      const prev = sel.value;
-      const broadcasters = (users || []).filter((u) => ["broadcaster", "main_admin", "admin"].includes(u.role));
-      sel.innerHTML = broadcasters.length
-        ? broadcasters.map((b) => `<option value="${escapeAttr(b.socketId)}">${escapeHtml(b.username)} (${b.mode === "LIVE" ? "משדר חי" : "מחובר"})</option>`).join("")
-        : `<option value="">אין שדרנים מחוברים כרגע</option>`;
-      if (prev && broadcasters.some((b) => b.socketId === prev)) {
-        sel.value = prev;
-      }
-    }
-
-    socket.on("broadcaster_stream_available", ({ broadcasterSocketId }) => {
-      activeBroadcasterSocketId = broadcasterSocketId;
-    });
-
-    socket.on("chat_message", (msg) => {
-      appendChat("staffChatBox", msg);
-      appendChat("listenerChatBox", msg);
-    });
-
-    socket.on("call_connected_to_producer", ({ lineId, stage }) => {
-      const stageTxt = stage === "green_room" ? "בחדר הירוק (הכנה לפני שידור)" : "בשיחת סינון עם מפיק";
-      document.getElementById("listenerCallStatus").textContent = `מחובר לקו ${lineId} – ${stageTxt}`;
-    });
-
-    socket.on("call_transferred_to_broadcaster", ({ lineId }) => {
-      document.getElementById("listenerCallStatus").textContent = `קו ${lineId} – הועברת לשדרן`;
-    });
-
-    socket.on("call_ended", ({ lineId }) => {
-      document.getElementById("listenerCallStatus").textContent = `השיחה בקו ${lineId} הסתיימה`;
-      stopListenerCallMic();
-    });
-
-    // קבלת פקודת שליטה מהמפיק אצל השדרן כאילו השדרן ביצע אותה בעצמו
-    socket.on("apply_remote_action", ({ byProducer, actionPayload }) => {
-      if (!actionPayload) return;
-      const cmd = actionPayload.commandType || "";
-
-      if (cmd === "play_drive_track" && actionPayload.driveFileId) {
-        loadDriveTrackToDeck(
-          actionPayload.driveFileId,
-          actionPayload.fileName || "שיר מדרייב",
-          actionPayload.deck || "A",
-          actionPayload.artist || "לא ידוע",
-          actionPayload.album || "לא ידוע",
-          -1
-        );
-        document.getElementById("nowPlayingLabel").textContent =
-          `מופעל בשמך ע"י המפיק (${byProducer}): ${actionPayload.fileName}`;
-      } else if (cmd === "play_fx" && actionPayload.fxKey) {
-        playSoundEffect(actionPayload.fxKey, actionPayload.fxLabel || "אפקט שידור");
-      } else if (cmd === "stop_decks") {
-        deckAAudio.pause();
-        deckBAudio.pause();
-        publishNowPlayingMeta("", "לא ידוע", "לא ידוע");
-      } else if (cmd === "push_overlays" && Array.isArray(actionPayload.liveOverlays)) {
-        socket.emit("update_video_broadcast_state", { liveOverlays: actionPayload.liveOverlays });
-      } else if (actionPayload.jingleName) {
-        playSoundEffect("jingle", actionPayload.jingleName);
-      }
-    });
-
-    socket.on("remote_control_denied", ({ message }) => alert(message));
-
-    document.getElementById("btnStaffLogin").addEventListener("click", async () => {
-      const username = document.getElementById("loginUser").value.trim();
-      const password = document.getElementById("loginPass").value;
-      const desiredMode = document.getElementById("loginDesiredMode").value;
-      const errEl = document.getElementById("loginError");
-      errEl.textContent = "";
-
-      if (!username || !password) {
-        errEl.textContent = "יש להזין שם משתמש וסיסמה";
-        return;
-      }
-
-      try {
-        const data = String(APPS_SCRIPT_URL || "").trim()
-          ? await callAppsScript({ action: "login", username, password })
-          : await (await fetch(`${SERVER_URL}/api/login`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ username, password })
-            })).json();
-
-        if (!data.success) {
-          errEl.textContent = data.error || "שגיאה בהתחברות";
-          return;
-        }
-        currentUser = data.user;
-        if (Array.isArray(data.schedules)) cachedSchedules = data.schedules;
-        if (Array.isArray(data.recordings)) driveRecordings = data.recordings;
-        if (Array.isArray(data.videos)) driveVideos = data.videos;
-        myMode = desiredMode;
-        showStaffScreen();
-        renderAllScheduleViews();
-        renderArchiveLists();
-        renderDriveVideosList();
-        renderPlaylistQueue();
-        renderDraftOverlays();
-        applyMixerLevels();
-        socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode });
-        loadDriveTree();
-        if (currentUser.role === "main_admin") loadUsersTable();
-      } catch (_) {
-        errEl.textContent = "שגיאת חיבור לשרת.";
-      }
-    });
-
-    function applyRoleLayout(role) {
-      const isMainAdmin = role === "main_admin";
-      const canStop = ["main_admin", "admin", "producer"].includes(role);
-      const canRemoteControl = ["main_admin", "admin", "producer"].includes(role);
-      const isBroadcaster = role === "broadcaster";
-
-      document.getElementById("roleFocusBanner").textContent =
-        ROLE_DESCRIPTIONS[role] || "מבט צוות מותאם לתפקיד.";
-
-      document.getElementById("btnStopBroadcast").classList.toggle("hidden", !canStop);
-      document.getElementById("btnResumeBroadcast").classList.toggle("hidden", !canStop);
-      document.getElementById("mainAdminPanel").classList.toggle("hidden", !isMainAdmin);
-      document.getElementById("producerRemoteMirrorBox").classList.toggle("hidden", !canRemoteControl);
-      document.getElementById("delegatedCreatePanel").classList.toggle(
-        "hidden",
-        isMainAdmin || !currentUser.canCreateUsers
-      );
-
-      document.getElementById("videoStudioSection").classList.remove("hidden");
-      document.getElementById("studioMediaSection").classList.remove("hidden");
-      document.getElementById("waitingQueueBox").classList.toggle("hidden", isBroadcaster);
-      document.getElementById("callLinesTitle").textContent = isBroadcaster
-        ? "קווי שיחה שהועברו לשידור (1–6)"
-        : "קווי שיחה 1–6, חדר ירוק ותור מאזינים";
-      document.getElementById("screensSection").classList.toggle("hidden", isBroadcaster);
-    }
-
-    function showStaffScreen() {
-      document.getElementById("loginScreen").classList.add("hidden");
-      document.getElementById("listenerScreen").classList.add("hidden");
-      document.getElementById("staffScreen").classList.remove("hidden");
-
-      document.getElementById("headerUserInfo").innerHTML =
-        `<span>מחובר כ-<strong>${escapeHtml(currentUser.username)}</strong> (${ROLE_LABELS[currentUser.role] || currentUser.role})</span>`;
-
-      document.getElementById("myRoleBadge").textContent = `תפקיד: ${ROLE_LABELS[currentUser.role] || currentUser.role}`;
-      renderModeBadge();
-      applyRoleLayout(currentUser.role);
-    }
-
-    function renderModeBadge() {
-      const b = document.getElementById("myModeBadge");
-      b.textContent = myMode === "LIVE" ? "מצב: משדר" : "מצב: לא משדר";
-      b.className = myMode === "LIVE" ? "badge b-live" : "badge b-off";
-    }
-
-    function renderBroadcastBanner(isStopped) {
-      const topBadge = document.getElementById("broadcastStatus");
-      const listenerBanner = document.getElementById("listenerBroadcastBanner");
-      if (isStopped) {
-        topBadge.textContent = "השידור נעצר ע\"י ההפקה";
-        topBadge.className = "badge b-stop";
-        listenerBanner.textContent = "השידור מושהה כרגע";
-        listenerBanner.className = "badge b-stop";
-      } else {
-        topBadge.textContent = "שידור פעיל";
-        topBadge.className = "badge b-live";
-        listenerBanner.textContent = "השידור פעיל";
-        listenerBanner.className = "badge b-live";
-      }
-    }
-
-    function renderQuotas(st) {
-      const listenersCount = Number(st.liveListeners || 0);
-      const peakCount = Number(st.peakListeners || listenersCount);
-      document.getElementById("quotaSummary").textContent =
-        `מאזינים מחוברים: ${listenersCount} (שיא: ${peakCount}) | מפיקים משדרים: ${st.liveProducers} | שדרנים משדרים: ${st.liveBroadcasters}`;
-    }
-
-    document.getElementById("btnToggleMyMode").addEventListener("click", () => {
-      socket.emit("set_broadcast_mode", { targetMode: myMode === "LIVE" ? "NOT_BROADCASTING" : "LIVE" });
-    });
-
-    document.getElementById("btnStopBroadcast").addEventListener("click", () => socket.emit("toggle_broadcast_stop", { stop: true }));
-    document.getElementById("btnResumeBroadcast").addEventListener("click", () => socket.emit("toggle_broadcast_stop", { stop: false }));
-
-    document.getElementById("chkAllowProducerControl").addEventListener("change", (e) => {
-      socket.emit("update_screen_state", { allowProducerControl: e.target.checked });
-    });
-
-    document.getElementById("btnLogout").addEventListener("click", () => {
-      stopStudioVideo(true);
-      location.reload();
-    });
-
-    document.getElementById("btnStartMic").addEventListener("click", async () => {
-      try {
-        if (!currentUser) return;
-        if (myMode !== "LIVE") {
-          socket.emit("set_broadcast_mode", { targetMode: "LIVE" });
-          myMode = "LIVE";
-          renderModeBadge();
-        }
-        ensureBroadcastMixerGraph();
-        if (!localMicStream) {
-          localMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        }
-        attachMicToBroadcastMix(localMicStream);
-        updateSelfMonitor();
-        micEnabled = true;
-        applyBroadcastAudioRules();
-        applyMixerLevels();
-        syncOutgoingStreamToAllPeers();
-        socket.emit("broadcaster_live_ready", { username: currentUser.username });
-        document.getElementById("micStatusText").textContent = "מיקרופון ושידור פעילים (כולל EQ, Echo, Soundboard, ימות המשיח ומיקסר)";
-      } catch (_) {
-        alert("שגיאה בהפעלת מיקרופון – בדוק הרשאות בדפדפן וחיבור HTTPS");
-      }
-    });
-
-    document.getElementById("btnToggleMicMute").addEventListener("click", () => {
-      micEnabled = !micEnabled;
-      applyBroadcastAudioRules();
-      applyMixerLevels();
-      document.getElementById("micStatusText").textContent = micEnabled ? "מיקרופון פעיל" : "מיקרופון מושתק";
-    });
-
-    document.getElementById("btnSelfMonitor").addEventListener("click", () => {
-      selfMonitorEnabled = !selfMonitorEnabled;
-      const btn = document.getElementById("btnSelfMonitor");
-      btn.textContent = selfMonitorEnabled ? "ניטור עצמי באוזניות: פעיל" : "ניטור עצמי באוזניות: כבוי";
-      updateSelfMonitor();
-    });
-
-    function updateSelfMonitor() {
-      const monAudio = document.getElementById("selfMonitorAudio");
-      if (!monAudio) return;
-      if (selfMonitorEnabled && localMicStream) {
-        monAudio.srcObject = localMicStream;
-        monAudio.muted = false;
-        monAudio.play().catch(() => {});
-      } else {
-        monAudio.pause();
-        monAudio.srcObject = null;
-      }
-    }
-
-    function applyBroadcastAudioRules() {
-      const stopped = Boolean(latestState && latestState.isBroadcastStopped);
-      const isLive = Boolean(currentUser && myMode === "LIVE");
-      const canSendMic = Boolean(isLive && !stopped && micEnabled && localMicStream);
-
-      if (localMicStream) {
-        localMicStream.getAudioTracks().forEach((t) => { t.enabled = canSendMic; });
-      }
-      if (micGainNode && mixAudioCtx) {
-        micGainNode.gain.setValueAtTime(canSendMic ? 1 : 0, mixAudioCtx.currentTime);
-      }
-      const player = document.getElementById("driveAudioPlayer");
-      if (player) {
-        player.muted = Boolean(stopped);
-        if (stopped) {
-          player.pause();
-        }
-      }
-    }
-
-    function attachRemoteStreamToStudioMix(remoteSocketId, stream) {
-      if (!stream) return;
-      ensureBroadcastMixerGraph();
-
-      if (stream.getAudioTracks().length > 0) {
-        let audioEl = remoteCallerAudios.get(remoteSocketId);
-        if (!audioEl) {
-          audioEl = document.createElement("audio");
-          audioEl.autoplay = true;
-          audioEl.playsInline = true;
-          audioEl.muted = false;
-          audioEl.volume = 1;
-          document.body.appendChild(audioEl);
-          remoteCallerAudios.set(remoteSocketId, audioEl);
-        }
-        audioEl.srcObject = stream;
-        audioEl.play().catch(() => {});
-
-        if (mixAudioCtx && eqBassNode) {
-          if (mixAudioCtx.state === "suspended") {
-            mixAudioCtx.resume().catch(() => {});
-          }
-          try {
-            const src = mixAudioCtx.createMediaStreamSource(stream);
-            src.connect(eqBassNode);
-            syncOutgoingStreamToAllPeers();
-          } catch (_) {}
-        }
-      }
-    }
-
-    async function openCallPeerConnection(targetSocketId, includeVideo = false, customVideoElementId = "listenerStudioVideo") {
-      if (!targetSocketId) return;
-      const prevPc = peerConnections.get(targetSocketId);
-      if (prevPc) {
-        prevPc.close();
-        peerConnections.delete(targetSocketId);
-      }
-
-      const pc = new RTCPeerConnection(RTC_CONFIG);
-      peerConnections.set(targetSocketId, pc);
-
-      if (listenerCallMicStream) {
-        listenerCallMicStream.getTracks().forEach((t) => pc.addTrack(t, listenerCallMicStream));
-      }
-
-      pc.ontrack = (e) => {
-        if (!e.streams || !e.streams[0]) return;
-        const stream = e.streams[0];
-        if (e.track && e.track.kind === "video") {
-          const vid = document.getElementById(customVideoElementId);
-          const ph = document.getElementById("listenerVideoPlaceholder");
-          if (vid) {
-            vid.srcObject = stream;
-            vid.classList.remove("hidden");
-            vid.play().catch(() => {});
-          }
-          if (ph && customVideoElementId === "listenerStudioVideo") ph.classList.add("hidden");
-        } else {
-          const audioEl = document.getElementById("remoteBroadcastAudio");
-          if (audioEl) {
-            audioEl.srcObject = stream;
-            audioEl.muted = currentVideoState.primaryAudioSource === "video" && Boolean(currentVideoState.activeClip);
-            audioEl.volume = 1;
-            audioEl.play().catch(() => {});
-          }
-        }
-      };
-
-      pc.onicecandidate = (e) => {
-        if (e.candidate) {
-          socket.emit("webrtc_signal", {
-            toSocketId: targetSocketId,
-            data: { candidate: e.candidate },
-            context: "broadcast_stream"
-          });
-        }
-      };
-
-      const offer = await pc.createOffer({
-        offerToReceiveAudio: true,
-        offerToReceiveVideo: Boolean(includeVideo || (latestState && latestState.studioVideoActive))
-      });
-      await pc.setLocalDescription(offer);
-      socket.emit("webrtc_signal", {
-        toSocketId: targetSocketId,
-        data: { sdp: pc.localDescription },
-        context: "broadcast_stream"
-      });
-    }
-
-    document.getElementById("btnListenerStartMic").addEventListener("click", async () => {
-      try {
-        if (!listenerCallMicStream) {
-          listenerCallMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        }
-        listenerCallMicEnabled = true;
-        listenerCallMicStream.getAudioTracks().forEach((t) => { t.enabled = true; });
-
-        const target =
-          activeBroadcasterSocketId ||
-          (latestState && Array.isArray(latestState.users)
-            ? (
-                latestState.users.find((u) => u.role === "producer") ||
-                latestState.users.find((u) => u.role === "broadcaster" && u.mode === "LIVE") ||
-                latestState.users.find((u) => u.mode === "LIVE") ||
-                {}
-              ).socketId
-            : null);
-
-        if (peerConnections.size === 0 && target) {
-          await openCallPeerConnection(target, Boolean(latestState && latestState.studioVideoActive));
-        } else {
-          peerConnections.forEach((pc) => {
-            const alreadyHasAudio = pc.getSenders().some((s) => s.track && s.track.kind === "audio");
-            if (!alreadyHasAudio && listenerCallMicStream) {
-              listenerCallMicStream.getTracks().forEach((track) => pc.addTrack(track, listenerCallMicStream));
-            }
-          });
-        }
-
-        document.getElementById("listenerMicStatus").textContent = "מיקרופון שיחה: פעיל";
-      } catch (_) {
-        alert("לא ניתן להפעיל מיקרופון לשיחה – בדוק הרשאות מיקרופון בדפדפן");
-      }
-    });
-
-    document.getElementById("btnListenerToggleMute").addEventListener("click", () => {
-      if (!listenerCallMicStream) {
-        alert("הפעל קודם את המיקרופון לשיחה");
-        return;
-      }
-      listenerCallMicEnabled = !listenerCallMicEnabled;
-      listenerCallMicStream.getAudioTracks().forEach((t) => { t.enabled = listenerCallMicEnabled; });
-      document.getElementById("listenerMicStatus").textContent =
-        listenerCallMicEnabled ? "מיקרופון שיחה: פעיל" : "מיקרופון שיחה: מושתק";
-    });
-
-    function stopListenerCallMic() {
-      if (listenerCallMicStream) {
-        listenerCallMicStream.getTracks().forEach((t) => t.stop());
-        listenerCallMicStream = null;
-      }
-      listenerCallMicEnabled = true;
-      const micEl = document.getElementById("listenerMicStatus");
-      if (micEl) micEl.textContent = "מיקרופון שיחה: כבוי";
-    }
-
-    document.getElementById("btnStartListening").addEventListener("click", async () => {
-      const audioEl = document.getElementById("remoteBroadcastAudio");
-      audioEl.muted = false;
-      audioEl.volume = 1;
-      audioEl.play().catch(() => {});
-
-      applyVisualStylesToStages();
-
-      let target = activeBroadcasterSocketId;
-      if (!target && latestState && Array.isArray(latestState.users)) {
-        const liveBroadcaster =
-          latestState.users.find((u) => u.role === "broadcaster" && u.mode === "LIVE") ||
-          latestState.users.find((u) => u.role === "main_admin" && u.mode === "LIVE") ||
-          latestState.users.find((u) => u.mode === "LIVE");
-        if (liveBroadcaster) target = liveBroadcaster.socketId;
-      }
-      if (!target) {
-        return;
-      }
-
-      await openCallPeerConnection(target, Boolean(latestState && latestState.studioVideoActive));
-    });
-
-    socket.on("webrtc_signal", async ({ fromSocketId, data, context }) => {
-      if (context !== "broadcast_stream" || !fromSocketId) return;
-      let pc = peerConnections.get(fromSocketId);
-      if (!pc && data.sdp && data.sdp.type === "offer") {
-        pc = new RTCPeerConnection(RTC_CONFIG);
-        peerConnections.set(fromSocketId, pc);
-        ensureBroadcastMixerGraph();
-
-        const outStream = getOutgoingBroadcastStream();
-        if (outStream) {
-          outStream.getTracks().forEach((t) => pc.addTrack(t, outStream));
-          applyBroadcastAudioRules();
-        }
-        if (listenerCallMicStream) {
-          listenerCallMicStream.getTracks().forEach((t) => pc.addTrack(t, listenerCallMicStream));
-        }
-
-        pc.ontrack = (e) => {
-          if (e.streams && e.streams[0]) {
-            attachRemoteStreamToStudioMix(fromSocketId, e.streams[0]);
-          }
-        };
-
-        pc.onicecandidate = (e) => {
-          if (e.candidate) {
-            socket.emit("webrtc_signal", {
-              toSocketId: fromSocketId,
-              data: { candidate: e.candidate },
-              context: "broadcast_stream"
-            });
-          }
-        };
-      } else if (pc && !pc.ontrack) {
-        pc.ontrack = (e) => {
-          if (e.streams && e.streams[0]) {
-            attachRemoteStreamToStudioMix(fromSocketId, e.streams[0]);
-          }
-        };
-      }
-
-      if (!pc) return;
-      if (data.sdp) {
-        await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-        if (data.sdp.type === "offer") {
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          socket.emit("webrtc_signal", {
-            toSocketId: fromSocketId,
-            data: { sdp: pc.localDescription },
-            context: "broadcast_stream"
-          });
-        }
-      } else if (data.candidate) {
-        await pc.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(() => {});
-      }
-    });
-
-    function normalizeFolderNode(raw, fallbackId, fallbackName) {
-      if (!raw || typeof raw !== "object") return null;
-      const id = String(raw.id || raw.folderId || fallbackId || Math.random().toString(36).slice(2));
-      const name = String(raw.name || raw.title || fallbackName || "תיקייה");
-      const rawSubs = raw.subfolders || raw.folders || raw.children || [];
-      const rawFiles = raw.files || raw.audioFiles || raw.items || [];
-
-      const subfolders = Array.isArray(rawSubs)
-        ? rawSubs.map((s, idx) => normalizeFolderNode(s, `${id}_sub_${idx}`, `תיקייה ${idx + 1}`)).filter(Boolean)
-        : [];
-
-      const files = Array.isArray(rawFiles)
-        ? rawFiles.map((f, idx) => {
-            const fid = String(f.id || f.fileId || `${id}_file_${idx}`);
-            const fname = String(f.name || f.title || `קובץ ${idx + 1}`);
-            const extractedId = extractDriveFileId(f.streamUrl || f.url || f.downloadUrl || f.id || "");
-            const streamUrl = extractedId
-              ? `${SERVER_URL}/api/drive/stream/${encodeURIComponent(extractedId)}`
-              : (f.streamUrl || f.url || f.downloadUrl || "");
-            return {
-              id: fid,
-              driveFileId: extractedId,
-              name: fname,
-              artist: String(f.artist || "").trim() || "לא ידוע",
-              album: String(f.album || "").trim() || "לא ידוע",
-              folderName: name,
-              streamUrl
-            };
-          })
-        : [];
-
-      return { id, name, subfolders, files };
-    }
-
-    function isAllowedFolderForUser(node) {
-      if (!node || !node.name) return false;
-      if (currentUser && ["producer", "admin", "main_admin"].includes(currentUser.role)) {
-        return true;
-      }
-      const folderName = String(node.name).trim();
-      const myFolderName = currentUser ? `שדרן_${currentUser.username}` : "";
-      if (folderName.startsWith("שדרן_") && folderName !== myFolderName) {
-        return false;
-      }
-      return true;
-    }
-
-    function collectFlatFoldersAndCatalog(node, labelPrefix = "") {
-      if (!node || !node.id || !isAllowedFolderForUser(node)) return;
-      const label = labelPrefix ? `${labelPrefix} / ${node.name}` : node.name;
-      flatFoldersById.set(node.id, { id: node.id, name: node.name, label });
-
-      (node.files || []).forEach((f) => {
-        allAudioFilesCatalog.push({ ...f, folderLabel: label });
-      });
-
-      (node.subfolders || []).filter(isAllowedFolderForUser).forEach((sub) => {
-        collectFlatFoldersAndCatalog(sub, label);
-      });
-    }
-
-    function populateUploadFolderSelect() {
-      const sel = document.getElementById("uploadTargetFolderSelect");
-      if (!sel) return;
-      const items = Array.from(flatFoldersById.values());
-      const preferredId = (activeFolderNode && activeFolderNode.id) || (items[0] && items[0].id) || "";
-      sel.innerHTML = items
-        .map((f) => `<option value="${escapeAttr(f.id)}">${escapeHtml(f.label)}</option>`)
-        .join("");
-      if (preferredId && flatFoldersById.has(preferredId)) {
-        sel.value = preferredId;
-      }
-    }
-
-    async function loadDriveTree() {
-      if (!currentUser) return;
-      try {
-        const data = String(APPS_SCRIPT_URL || "").trim()
-          ? await callAppsScript({ action: "get_tree", username: currentUser.username })
-          : await postWithFallback("/api/folders/tree", "/api/tree", {
-              username: currentUser.username
-            });
-
-        if (!data.success) {
-          document.getElementById("driveBrowserList").textContent = "לא ניתן לטעון תיקיות מהדרייב";
-          return;
-        }
-
-        const rawPub = normalizeFolderNode(data.publicFolder, "public_root", "תיקייה_ציבורית_מעברונים");
-        const rawPers = normalizeFolderNode(data.personalFolder, "personal_root", `שדרן_${currentUser.username}`);
-
-        const pub = rawPub && isAllowedFolderForUser(rawPub) ? rawPub : null;
-        const pers = rawPers && isAllowedFolderForUser(rawPers) ? rawPers : null;
-
-        driveRootData = { publicFolder: pub, personalFolder: pers };
-        flatFoldersById.clear();
-        allAudioFilesCatalog = [];
-        if (pers) collectFlatFoldersAndCatalog(pers, "אישי");
-        if (pub) collectFlatFoldersAndCatalog(pub, "ציבורי");
-
-        folderStack = [];
-        activeFolderNode = pers || pub || null;
-        currentAutoDjIndex = -1;
-        renderCurrentFolder();
-        populateUploadFolderSelect();
-      } catch (_) {
-        document.getElementById("driveBrowserList").textContent = "שגיאה בטעינת תיקיות מהדרייב";
-      }
-    }
-
-    function openFolder(node) {
-      if (!node || !isAllowedFolderForUser(node)) return;
-      if (activeFolderNode && activeFolderNode.id !== node.id) folderStack.push(activeFolderNode);
-      activeFolderNode = node;
-      currentAutoDjIndex = -1;
-      renderCurrentFolder();
-      populateUploadFolderSelect();
-    }
-
-    function selectRootFolder(kind) {
-      folderStack = [];
-      activeFolderNode = kind === "personal" ? driveRootData.personalFolder : driveRootData.publicFolder;
-      currentAutoDjIndex = -1;
-      renderCurrentFolder();
-      populateUploadFolderSelect();
-    }
-
-    function renderCurrentFolder() {
-      const pathEl = document.getElementById("currentFolderPath");
-      const listEl = document.getElementById("driveBrowserList");
-      const query = String(document.getElementById("driveSearchInput").value || "").trim().toLowerCase();
-      const canSendToBroadcaster = Boolean(currentUser && ["producer", "admin", "main_admin"].includes(currentUser.role));
-
-      if (query) {
-        if (pathEl) pathEl.textContent = `תוצאות חיפוש עבור: "${query}"`;
-        const matches = allAudioFilesCatalog
-          .map((f, idx) => ({ f, idx }))
-          .filter(({ f }) =>
-            String(f.name || "").toLowerCase().includes(query) ||
-            String(f.artist || "").toLowerCase().includes(query) ||
-            String(f.album || "").toLowerCase().includes(query)
-          );
-        if (!matches.length) {
-          listEl.innerHTML = `<div class="muted">לא נמצאו שירים תואמים לחיפוש</div>`;
-          return;
-        }
-        listEl.innerHTML = matches
-          .map(
-            ({ f, idx }) => `
-            <div class="item-row">
-              <span>
-                🎵 <strong>${escapeHtml(f.name)}</strong>
-                <span class="muted"> | זמר: ${escapeHtml(f.artist)} | אלבום: ${escapeHtml(f.album)} | ${escapeHtml(f.folderLabel || "")}</span>
-              </span>
-              <div class="row">
-                <button class="secondary small" onclick="addCatalogFileToQueue(${idx})">+ לתור</button>
-                <button class="ok small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(f.artist)}', '${escapeAttr(f.album)}', -1, '${escapeAttr(f.streamUrl || "")}')">טען ל-A</button>
-                <button class="warn small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'B', '${escapeAttr(f.artist)}', '${escapeAttr(f.album)}', -1, '${escapeAttr(f.streamUrl || "")}')">טען ל-B</button>
-                ${canSendToBroadcaster ? `<button class="ok small" onclick="sendDriveTrackToBroadcaster('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(f.artist)}', '${escapeAttr(f.album)}')">🎛️ הפעל אצל השדרן</button>` : ""}
-              </div>
-            </div>
-          `
-          )
-          .join("");
-        return;
-      }
-
-      if (!activeFolderNode || !isAllowedFolderForUser(activeFolderNode)) {
-        pathEl.textContent = "תיקייה נוכחית: אין תיקייה";
-        listEl.textContent = "לא נמצאו תיקיות";
-        return;
-      }
-
-      pathEl.textContent = `תיקייה נוכחית: ${activeFolderNode.name}`;
-      let html = "";
-
-      const seenSubIds = new Set();
-      const subs = (activeFolderNode.subfolders || [])
-        .filter((s) => {
-          if (!s || !s.id || !isAllowedFolderForUser(s) || seenSubIds.has(s.id)) return false;
-          seenSubIds.add(s.id);
-          return true;
-        })
-        .sort((a, b) =>
-          String(a.name || "").localeCompare(String(b.name || ""), "he", { sensitivity: "base" })
-        );
-
-      for (let i = 0; i < subs.length; i++) {
-        html += `
-          <div class="item-row">
-            <strong>📁 ${escapeHtml(subs[i].name)}</strong>
-            <button onclick="openSubFolderById('${escapeAttr(subs[i].id)}')">פתח תיקייה</button>
-          </div>
-        `;
-      }
-
-      const files = activeFolderNode.files || [];
-      for (let i = 0; i < files.length; i++) {
-        const f = files[i];
-        const artistTxt = f.artist || "לא ידוע";
-        const albumTxt = f.album || "לא ידוע";
-        html += `
-          <div class="item-row">
-            <span>
-              🎵 <strong>${escapeHtml(f.name)}</strong>
-              <span class="muted"> | זמר: ${escapeHtml(artistTxt)} | אלבום: ${escapeHtml(albumTxt)}</span>
-            </span>
-            <div class="row">
-              <button class="secondary small" onclick="addFileToQueueByIndex(${i})">+ לתור</button>
-              <button class="ok small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}', ${i}, '${escapeAttr(f.streamUrl || "")}')">טען ל-A</button>
-              <button class="warn small" onclick="loadDriveTrackToDeck('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'B', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}', ${i}, '${escapeAttr(f.streamUrl || "")}')">טען ל-B</button>
-              <button class="secondary small" onclick="playDriveFileByIndex(${i})">נגן בנגן</button>
-              ${canSendToBroadcaster ? `<button class="ok small" onclick="sendDriveTrackToBroadcaster('${escapeAttr(f.driveFileId || f.id)}', '${escapeAttr(f.name)}', 'A', '${escapeAttr(artistTxt)}', '${escapeAttr(albumTxt)}')">🎛️ הפעל אצל השדרן</button>` : ""}
-            </div>
-          </div>
-        `;
-      }
-
-      if (!subs.length && !files.length) {
-        html += `<div class="muted">התיקייה ריקה</div>`;
-      }
-      listEl.innerHTML = html;
-    }
-
-    document.getElementById("driveSearchInput").addEventListener("input", renderCurrentFolder);
-    document.getElementById("btnClearSearch").addEventListener("click", () => {
-      document.getElementById("driveSearchInput").value = "";
-      renderCurrentFolder();
-    });
-
-    function openSubFolderById(folderId) {
-      if (!activeFolderNode || !activeFolderNode.subfolders) return;
-      const found = activeFolderNode.subfolders.find((s) => s.id === folderId && isAllowedFolderForUser(s));
-      if (found) openFolder(found);
-    }
-
-    async function playAudioItem(streamUrl, fileId, fileName, artist = "לא ידוע", album = "לא ידוע") {
-      ensureBroadcastMixerGraph();
-      const audioEl = document.getElementById("driveAudioPlayer");
-      const hintEl = document.getElementById("drivePlayerHint");
-      const cleanArtist = String(artist || "").trim() || "לא ידוע";
-      const cleanAlbum = String(album || "").trim() || "לא ידוע";
-
-      document.getElementById("nowPlayingLabel").textContent =
-        `מנגן כעת: ${fileName} (זמר: ${cleanArtist}, אלבום: ${cleanAlbum})`;
-      publishNowPlayingMeta(fileName, cleanArtist, cleanAlbum);
-
-      const directUrl = await resolvePlayableMediaUrl(fileId, streamUrl);
-
-      if (audioEl && directUrl) {
-        audioEl.crossOrigin = "anonymous";
-        audioEl.src = directUrl;
-        audioEl.muted = Boolean(latestState && latestState.isBroadcastStopped);
-        connectAudioElementToMix(audioEl);
-        audioEl.play().catch(() => {});
-      }
-      if (hintEl) {
-        hintEl.textContent = "השיר מוזרם ומחובר למיקסר השידור, לקו ימות המשיח ולמאזינים.";
-      }
-      syncOutgoingStreamToAllPeers();
-    }
-
-    function playDriveFileByIndex(idx) {
-      if (!activeFolderNode || !activeFolderNode.files || !activeFolderNode.files[idx]) return;
-      currentAutoDjIndex = idx;
-      const f = activeFolderNode.files[idx];
-      playAudioItem(f.streamUrl, f.driveFileId || f.id, f.name, f.artist || "לא ידוע", f.album || "לא ידוע");
-    }
-
-    document.getElementById("btnUploadSharedToDrive").addEventListener("click", async () => {
-      const fileInput = document.getElementById("driveUploadFileInput");
-      const folderSelect = document.getElementById("uploadTargetFolderSelect");
-      const artistInput = document.getElementById("trackArtistInput");
-      const albumInput = document.getElementById("trackAlbumInput");
-      const statusEl = document.getElementById("driveUploadStatus");
-
-      const file = fileInput.files && fileInput.files[0];
-      if (!file) {
-        alert("בחר קובץ שמע מהמכשיר קודם");
-        return;
-      }
-      const folderId = folderSelect.value || (activeFolderNode && activeFolderNode.id) || "";
-      if (!folderId) {
-        alert("לא נבחרה תיקייה בדרייב");
-        return;
-      }
-
-      const artist = artistInput.value.trim() || "לא ידוע";
-      const album = albumInput.value.trim() || "לא ידוע";
-
-      statusEl.textContent = "מעלה קובץ ומשתף בדרייב...";
-      statusEl.style.color = "#38bdf8";
-
-      try {
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const resStr = String(reader.result || "");
-            const commaIdx = resStr.indexOf(",");
-            resolve(commaIdx >= 0 ? resStr.slice(commaIdx + 1) : resStr);
-          };
-          reader.onerror = () => reject(new Error("קריאת הקובץ נכשלה"));
-          reader.readAsDataURL(file);
-        });
-
-        const payload = {
-          folderId,
-          fileName: file.name,
-          mimeType: file.type || "audio/mpeg",
-          base64,
-          artist,
-          album,
-          username: currentUser ? currentUser.username : "admin"
-        };
-
-        const data = String(APPS_SCRIPT_URL || "").trim()
-          ? await callAppsScript({ action: "upload_audio_file", ...payload })
-          : await (await fetch(`${SERVER_URL}/api/drive/upload`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            })).json();
-
-        if (!data.success) {
-          statusEl.textContent = data.error || "שגיאה בהעלאה לדרייב";
-          statusEl.style.color = "#fca5a5";
-          return;
-        }
-
-        statusEl.textContent = `נשמר ושותף בדרייב בהצלחה! (זמר: ${artist} | אלבום: ${album})`;
-        statusEl.style.color = "#86efac";
-        fileInput.value = "";
-        artistInput.value = "";
-        albumInput.value = "";
-        await loadDriveTree();
-      } catch (err) {
-        statusEl.textContent = err && err.message ? err.message : "שגיאה בהעלאה לדרייב";
-        statusEl.style.color = "#fca5a5";
-      }
-    });
-
-    document.getElementById("btnGoPublicRoot").addEventListener("click", () => selectRootFolder("public"));
-    document.getElementById("btnGoPersonalRoot").addEventListener("click", () => selectRootFolder("personal"));
-    document.getElementById("btnRefreshDrive").addEventListener("click", loadDriveTree);
-    document.getElementById("btnFolderBack").addEventListener("click", () => {
-      if (folderStack.length > 0) {
-        activeFolderNode = folderStack.pop();
-        currentAutoDjIndex = -1;
-        renderCurrentFolder();
-        populateUploadFolderSelect();
-      }
-    });
-
-    document.getElementById("btnCreateSubFolder").addEventListener("click", async () => {
-      const folderName = document.getElementById("newSubFolderName").value.trim();
-      const parentId = (activeFolderNode && activeFolderNode.id) || (driveRootData.personalFolder && driveRootData.personalFolder.id);
-      if (!folderName || !parentId) return;
-
-      const data = String(APPS_SCRIPT_URL || "").trim()
-        ? await callAppsScript({ action: "create_subfolder", parentFolderId: parentId, folderName })
-        : await postWithFallback("/api/folders/subfolder", "/api/subfolder", {
-            parentFolderId: parentId,
-            folderName,
-            username: currentUser ? currentUser.username : ""
-          });
-
-      if (data.success) {
-        document.getElementById("newSubFolderName").value = "";
-        loadDriveTree();
-      } else {
-        alert(data.error || "שגיאה ביצירת תיקייה");
-      }
-    });
-
-    document.getElementById("btnAddScheduleSlot").addEventListener("click", async () => {
-      const day = document.getElementById("slotDay").value;
-      const startTime = document.getElementById("slotStartTime").value;
-      const endTime = document.getElementById("slotEndTime").value;
-      const broadcaster = document.getElementById("slotBroadcaster").value;
-      const programTitle = document.getElementById("slotProgramTitle").value.trim();
-      const notes = document.getElementById("slotNotes").value.trim();
-
-      if (!startTime || !endTime || !broadcaster || !programTitle) {
-        alert("יש למלא שעת התחלה, שעת סיום, שדרן ושם תוכנית");
-        return;
-      }
-
-      const payload = {
-        requester: currentUser.username,
-        day,
-        startTime,
-        endTime,
-        broadcaster,
-        programTitle,
-        notes
-      };
-
-      const data = String(APPS_SCRIPT_URL || "").trim()
-        ? await callAppsScript({ action: "add_schedule_slot", ...payload })
-        : await (await fetch(`${SERVER_URL}/api/schedules/add`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          })).json();
-
-      if (data.success) {
-        cachedSchedules = data.schedules || cachedSchedules;
-        renderAllScheduleViews();
-        if (latestState) updateListenerLiveInfo(latestState);
-        document.getElementById("slotProgramTitle").value = "";
-        document.getElementById("slotNotes").value = "";
-        alert("התוכנית נוספה ונשמרה ב-Google Sheets!");
-      } else {
-        alert(data.error || "שגיאה בהוספת התוכנית");
-      }
-    });
-
-    async function deleteScheduleSlot(slotId) {
-      if (!currentUser || currentUser.role !== "main_admin") return;
-      const payload = { requester: currentUser.username, slotId };
-      const data = String(APPS_SCRIPT_URL || "").trim()
-        ? await callAppsScript({ action: "delete_schedule_slot", ...payload })
-        : await (await fetch(`${SERVER_URL}/api/schedules/delete`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          })).json();
-
-      if (data.success) {
-        cachedSchedules = data.schedules || [];
-        renderAllScheduleViews();
-        if (latestState) updateListenerLiveInfo(latestState);
-      } else {
-        alert(data.error || "שגיאה במחיקה");
-      }
-    }
-
-    document.getElementById("btnSetTempQuota").addEventListener("click", async () => {
-      const roleType = document.getElementById("quotaRoleType").value;
-      const extraCount = Number(document.getElementById("quotaExtraCount").value || 1);
-      const durationMinutes = Number(document.getElementById("quotaDurationMin").value || 30);
-
-      if (String(APPS_SCRIPT_URL || "").trim()) {
-        const cfgKey = roleType === "broadcaster" ? "temp_broadcasters" : "temp_extra_producers";
-        await callAppsScript({
-          action: "set_config",
-          requester: currentUser.username,
-          key: cfgKey,
-          value: extraCount
-        });
-      }
-
-      const res = await fetch(`${SERVER_URL}/api/quotas/temp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requester: currentUser.username,
-          roleType,
-          extraCount,
-          durationMinutes
-        })
-      });
-      const data = await res.json();
-      alert(data.success ? "ההגדלה הזמנית הופעלה!" : (data.error || "שגיאה"));
-    });
-
-    document.getElementById("btnCreateUser").addEventListener("click", async () => {
-      const payload = {
-        requester: currentUser.username,
-        newUsername: document.getElementById("newUserName").value.trim(),
-        newPassword: document.getElementById("newUserPass").value,
-        newRole: document.getElementById("newUserRole").value
-      };
-      const data = String(APPS_SCRIPT_URL || "").trim()
-        ? await callAppsScript({ action: "create_user", ...payload })
-        : await (await fetch(`${SERVER_URL}/api/users/create`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          })).json();
-
-      alert(data.success ? "המשתמש נוצר!" : (data.error || "שגיאה"));
-      if (data.success) loadUsersTable();
-    });
-
-    document.getElementById("btnDelCreateUser").addEventListener("click", async () => {
-      const payload = {
-        requester: currentUser.username,
-        newUsername: document.getElementById("delNewUser").value.trim(),
-        newPassword: document.getElementById("delNewPass").value,
-        newRole: document.getElementById("delNewRole").value
-      };
-      const data = String(APPS_SCRIPT_URL || "").trim()
-        ? await callAppsScript({ action: "create_user", ...payload })
-        : await (await fetch(`${SERVER_URL}/api/users/create`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          })).json();
-
-      alert(data.success ? "המשתמש נוצר!" : (data.error || "שגיאה"));
-    });
-
-    document.getElementById("btnRefreshUsers").addEventListener("click", loadUsersTable);
-
-    async function loadUsersTable() {
-      if (!currentUser || currentUser.role !== "main_admin") return;
-      const payload = { requester: currentUser.username };
-      const data = String(APPS_SCRIPT_URL || "").trim()
-        ? await callAppsScript({ action: "list_users", ...payload })
-        : await (await fetch(`${SERVER_URL}/api/users/list`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          })).json();
-
-      if (!data.success) return;
-
-      cachedUsersList = data.users || [];
-      if (Array.isArray(data.schedules)) {
-        cachedSchedules = data.schedules;
-      }
-
-      const selectEl = document.getElementById("slotBroadcaster");
-      const prevSelected = selectEl.value;
-      selectEl.innerHTML = cachedUsersList
-        .map((u) => `<option value="${escapeAttr(u.username)}">${escapeHtml(u.username)} (${escapeHtml(ROLE_LABELS[u.role] || u.role)})</option>`)
-        .join("");
-      if (prevSelected && cachedUsersList.some((u) => u.username === prevSelected)) {
-        selectEl.value = prevSelected;
-      }
-
-      renderAllScheduleViews();
-
-      const tbody = document.getElementById("usersTableBody");
-      tbody.innerHTML = "";
-      for (const u of cachedUsersList) {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td>${escapeHtml(u.username)}</td>
-          <td>${escapeHtml(ROLE_LABELS[u.role] || u.role)}</td>
-          <td>${u.canCreateUsers ? "כן (TRUE)" : "לא (FALSE)"}</td>
-          <td>
-            <button class="secondary" onclick="toggleUserPermission('${escapeAttr(u.username)}', ${!u.canCreateUsers})">
-              ${u.canCreateUsers ? "בטל הרשאת יצירה" : "אפשר יצירת חשבונות"}
-            </button>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      }
-    }
-
-    async function toggleUserPermission(targetUser, allowCreate) {
-      const payload = { requester: currentUser.username, targetUser, allowCreate };
-      const data = String(APPS_SCRIPT_URL || "").trim()
-        ? await callAppsScript({ action: "set_permission", ...payload })
-        : await (await fetch(`${SERVER_URL}/api/users/permission`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          })).json();
-
-      if (data.success) loadUsersTable();
-      else alert(data.error || "שגיאה");
-    }
-
-    function renderWaitingCallers(waiting) {
-      const box = document.getElementById("waitingCallersList");
-      if (!box) return;
-      if (!waiting.length) {
-        box.textContent = "אין מאזינים בתור כרגע";
-        return;
-      }
-      box.innerHTML = waiting.map((c) => `
-        <div class="row" style="margin-bottom:6px;">
-          <span><strong>${escapeHtml(c.name)}</strong> – ${escapeHtml(c.topic)}</span>
-          <button class="warn small" onclick="answerCallerOnFirstFreeLine('${escapeAttr(c.socketId)}', true)">לחדר ירוק</button>
-          <button class="ok small" onclick="answerCallerOnFirstFreeLine('${escapeAttr(c.socketId)}', false)">ענה לסינון</button>
-        </div>
-      `).join("");
-    }
-
-    function answerCallerOnFirstFreeLine(callerSocketId, greenRoomOnly = false) {
-      if (!latestState || !latestState.lines) return;
-      const freeLine = Object.values(latestState.lines).find((l) => l.status === "free");
-      if (!freeLine) {
-        alert("כל הקווים 1–6 תפוסים");
-        return;
-      }
-      socket.emit("producer_answer_line", { lineId: freeLine.id, callerSocketId, greenRoomOnly });
-    }
 
     function renderLines(lines) {
       const grid = document.getElementById("linesGrid");
-      if (!grid) return;
       grid.innerHTML = "";
-
-      const role = currentUser ? currentUser.role : "";
-      const isBroadcaster = role === "broadcaster";
-      const isProducer = role === "producer" || role === "admin" || role === "main_admin";
-      const canHearScreening = role === "main_admin";
-
-      const visibleLines = isBroadcaster
-        ? LINE_NUMBERS.map((id) => lines[id]).filter((l) => l && l.status === "with_broadcaster")
-        : LINE_NUMBERS.map((id) => lines[id] || { id, status: "free" });
-
-      if (!visibleLines.length) {
-        grid.innerHTML = `<div class="muted">${isBroadcaster ? "אין כרגע מאזינים שהועברו אליך לשידור." : "אין קווים פעילים"}</div>`;
-        return;
-      }
-
-      for (const l of visibleLines) {
-        const id = l.id;
-        let statusText = "פנוי";
-        if (l.status === "green_room") {
-          statusText = "חדר ירוק (הכנה)";
-        } else if (l.status === "screening_producer") {
-          statusText = canHearScreening ? "שיחת סינון (מנהל ראשי מאזין / שדרן מושתק)" : "שיחת סינון עם מפיק";
-        } else if (l.status === "with_broadcaster") {
-          statusText = l.mutedForBroadcaster ? "בשידור (מושמע מושתק)" : "בשידור (פעיל)";
-        }
-
-        let buttonsHtml = `<span class="muted">קו פנוי</span>`;
-        if (l.status !== "free") {
-          if (isBroadcaster) {
-            buttonsHtml = `
-              <button class="secondary small" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
-                ${l.mutedForBroadcaster ? "פתח מאזין לשידור" : "השתק מאזין לשידור"}
-              </button>
-              <button class="danger small" onclick="hangupLine(${id})">נתק מאזין</button>
-            `;
-          } else if (isProducer) {
-            buttonsHtml = `
-              ${l.status === "green_room" ? `<button class="secondary small" onclick="moveLineToScreening(${id})">העבר לסינון</button>` : ""}
-              ${l.status !== "with_broadcaster" ? `<button class="warn small" onclick="transferLine(${id})">העבר לשדרן</button>` : `<span class="badge b-live">הועבר לשדרן</span>`}
-              <button class="secondary small" onclick="toggleLineMute(${id}, ${!l.mutedForBroadcaster})">
-                ${l.mutedForBroadcaster ? "פתח מאזין לשדרן" : "השתק מאזין לשדרן"}
-              </button>
-              <button class="danger small" onclick="hangupLine(${id})">נתק קו</button>
-            `;
-          }
-        }
+      for (const id of LINE_NUMBERS) {
+        const l = lines[id] || { id, status: "free" };
+        const isFree = l.status === "free";
+        const tag = l.isYemot ? ` <span class="badge b-warn">ימות המשיח</span>` : "";
+        let statusTxt = "פנוי";
+        if (l.status === "green_room") statusTxt = "מוכן / חדר המתנה";
+        else if (l.status === "with_broadcaster") statusTxt = l.mutedForBroadcaster ? "בשידור (מושמע מושתק)" : "בשידור חי";
+        else if (l.status === "prank_call") statusTxt = "בשיחת מתיחה";
 
         const div = document.createElement("div");
-        div.className = "line-box";
+        div.className = "panel";
         div.innerHTML = `
-          <h3>קו ${id}</h3>
-          <div><strong>מצב:</strong> ${escapeHtml(statusText)}</div>
-          <div><strong>מאזין:</strong> ${l.callerName ? escapeHtml(l.callerName) : "-"}</div>
-          ${l.callerTopic ? `<div class="muted">נושא: ${escapeHtml(l.callerTopic)}</div>` : ""}
-          <div style="margin-top:8px;">${buttonsHtml}</div>
+          <h3>קו ${id}${tag}</h3>
+          <div><strong>מצב:</strong> ${escapeHtml(statusTxt)}</div>
+          <div><strong>משתתף:</strong> ${l.callerName ? escapeHtml(l.callerName) : "-"}</div>
+          ${!isFree ? `
+            <div style="margin-top:8px;">
+              ${l.status !== "with_broadcaster" ? `<button class="ok small" onclick="transferToAir(${id}, ${Boolean(l.isYemot)})">העבר לשידור</button>` : ""}
+              <button class="secondary small" onclick="toggleMuteLine(${id}, ${!l.mutedForBroadcaster}, ${Boolean(l.isYemot)})">${l.mutedForBroadcaster ? "פתח שמע" : "השתק שמע"}</button>
+              <button class="danger small" onclick="hangupLine(${id}, ${Boolean(l.isYemot)})">נתק קו</button>
+            </div>
+          ` : `<div class="muted" style="margin-top:6px;">קו פנוי לקליטה</div>`}
         `;
         grid.appendChild(div);
       }
     }
 
-    function moveLineToScreening(lineId) { socket.emit("producer_move_to_screening", { lineId }); }
-    function transferLine(lineId) { socket.emit("producer_transfer_to_broadcaster", { lineId }); }
-    function toggleLineMute(lineId, muted) { socket.emit("set_line_broadcaster_mute", { lineId, muted }); }
-    function hangupLine(lineId) { socket.emit("hangup_line", { lineId }); }
+    function transferToAir(lineId, isYemot) {
+      if (isYemot) socket.emit("yemot_line_update", { lineId, status: "with_broadcaster", mutedForBroadcaster: false });
+      else socket.emit("producer_transfer_to_broadcaster", { lineId });
+    }
+    function toggleMuteLine(lineId, muted, isYemot) {
+      if (isYemot) socket.emit("yemot_line_update", { lineId, mutedForBroadcaster: muted });
+      else socket.emit("set_line_broadcaster_mute", { lineId, muted });
+    }
+    function hangupLine(lineId, isYemot) {
+      if (isYemot && yemotSession && Number(yemotAssignedLineId) === Number(lineId)) {
+        try { yemotSession.terminate(); } catch (_) {}
+      }
+      if (isYemot) socket.emit("yemot_line_release", { lineId });
+      else socket.emit("hangup_line", { lineId });
+    }
 
-    function renderScreens(users) {
-      const box = document.getElementById("screensList");
-      if (!box) return;
-      if (!users.length) {
-        box.innerHTML = `<span class="muted">אין משתמשים מחוברים</span>`;
+    socket.on("connect", () => {
+      const b = document.getElementById("connStatus");
+      b.textContent = "מחובר לשרת";
+      b.className = "badge b-live";
+      if (currentUser) {
+        socket.emit("staff_join", { username: currentUser.username, role: currentUser.role, desiredMode: myMode });
+      }
+    });
+
+    socket.on("staff_mode_updated", ({ mode, reason }) => {
+      myMode = mode;
+      renderModeBadge();
+      if (reason) alert(reason);
+    });
+
+    socket.on("system_state", (st) => {
+      latestState = st;
+      const liveList = (st.users || []).filter((u) => u.mode === "LIVE" && ["broadcaster", "main_admin", "admin"].includes(u.role));
+      document.getElementById("coBroadcastersBadge").textContent = `שדרנים משדרים: ${liveList.length}`;
+      document.getElementById("coBroadcastersBadge").className = liveList.length ? "badge b-live" : "badge b-off";
+      document.getElementById("coBroadcastersList").innerHTML = liveList.length
+        ? liveList.map((u) => `• <strong>${escapeHtml(u.username)}</strong> ${u.intercomTalking ? '<span class="badge b-warn">מדבר בפנימי</span>' : '<span class="badge b-live">בשידור</span>'}`).join("<br>")
+        : "אין שדרנים משדרים כרגע.";
+
+      const camTxt = st.studioVideoActive ? `פעילה (${st.studioVideoMode})` : "כבויה";
+      const yTxt = st.yemotConnected ? "מחובר" : "מנותק";
+      const sBadge = document.getElementById("staffOnlyBadge");
+      sBadge.textContent = `מצלמת אולפן: ${camTxt} | ימות המשיח: ${yTxt}`;
+      sBadge.className = (st.studioVideoActive || st.yemotConnected) ? "badge b-live" : "badge b-off";
+
+      const w = st.waitingCallers || [];
+      document.getElementById("waitingList").innerHTML = w.length
+        ? w.map((c) => `<div class="item-row"><span><strong>${escapeHtml(c.name)}</strong> – ${escapeHtml(c.topic)}</span><button class="ok small" onclick="answerWaiting('${escapeAttr(c.socketId)}')">צרף לקו פנוי</button></div>`).join("")
+        : "אין מאזינים בתור כרגע";
+
+      renderLines(st.lines || {});
+      renderPoll(st.activePoll);
+    });
+
+    function answerWaiting(callerSocketId) {
+      const freeLine = findFirstFreeLineId();
+      if (!freeLine) {
+        alert("אין קו פנוי בקווים 1–6");
         return;
       }
-      const canControl = currentUser && ["producer", "admin", "main_admin"].includes(currentUser.role);
-      box.innerHTML = users.map((u) => `
-        <div class="line-box" style="margin-bottom:8px;">
-          <div><strong>${escapeHtml(u.username)}</strong> (${escapeHtml(ROLE_LABELS[u.role] || u.role)}) – ${u.mode === "LIVE" ? "משדר" : "לא משדר"}</div>
-          <div class="muted">שליטת מפיק: ${u.canControlByProducer !== false ? "מאושרת" : "כבויה"}</div>
-          ${(canControl && u.canControlByProducer !== false) ? `<button class="warn small" onclick="remoteTriggerJingle('${escapeAttr(u.socketId)}')">הפעל ג׳ינגל אצלו</button>` : ""}
-        </div>
-      `).join("");
+      socket.emit("producer_answer_line", { lineId: freeLine, callerSocketId, status: "green_room" });
     }
 
-    function remoteTriggerJingle(broadcasterSocketId) {
-      socket.emit("producer_remote_action", {
-        broadcasterSocketId,
-        actionPayload: { commandType: "play_fx", fxKey: "jingle", fxLabel: "📻 ג׳ינגל רדיו שמעון" }
-      });
+    function renderPoll(poll) {
+      const box = document.getElementById("pollResults");
+      if (!poll) {
+        box.textContent = "אין סקר פעיל.";
+        return;
+      }
+      box.innerHTML = `<strong>${escapeHtml(poll.question)}</strong> (${poll.totalVotes} הצבעות)<br>` +
+        poll.options.map((o) => `• ${escapeHtml(o.label)}: <strong>${o.votes}</strong>`).join("<br>");
     }
 
-    function appendChat(boxId, msg) {
-      const box = document.getElementById(boxId);
-      const div = document.createElement("div");
-      div.className = "chat-msg";
-      div.innerHTML = `<span class="muted">[${escapeHtml(msg.time)}]</span> <strong>${escapeHtml(msg.sender)}:</strong> ${escapeHtml(msg.text)}`;
-      box.appendChild(div);
+    document.getElementById("btnOpenPoll").addEventListener("click", () => {
+      const q = document.getElementById("pollQ").value.trim();
+      const opts = document.getElementById("pollOpts").value.split(",").map((s) => s.trim()).filter(Boolean);
+      if (!q || opts.length < 2) return alert("הזן שאלה ולפחות 2 אפשרויות");
+      socket.emit("create_poll", { question: q, options: opts });
+    });
+    document.getElementById("btnClosePoll").addEventListener("click", () => socket.emit("close_poll"));
+
+    socket.on("chat_message", (m) => {
+      const box = document.getElementById("chatBox");
+      box.innerHTML += `<div><span class="muted">[${escapeHtml(m.time)}]</span> <strong>${escapeHtml(m.sender)}:</strong> ${escapeHtml(m.text)}</div>`;
       box.scrollTop = box.scrollHeight;
-    }
+    });
 
-    document.getElementById("btnSendStaffChat").addEventListener("click", () => {
-      const inp = document.getElementById("staffChatInput");
+    document.getElementById("btnSendChat").addEventListener("click", () => {
+      const inp = document.getElementById("chatInput");
       if (!inp.value.trim() || !currentUser) return;
-      socket.emit("listener_chat_message", {
-        senderName: `${currentUser.username} (${ROLE_LABELS[currentUser.role] || currentUser.role})`,
-        text: inp.value.trim()
-      });
+      socket.emit("listener_chat_message", { senderName: currentUser.username, text: inp.value.trim() });
       inp.value = "";
     });
 
-    document.getElementById("btnEnterListener").addEventListener("click", async () => {
-      const name = document.getElementById("listenerName").value.trim() || "מאזין";
-      document.getElementById("headerUserInfo").innerHTML = `<span>מאזין: <strong>${escapeHtml(name)}</strong></span>`;
-      document.getElementById("loginScreen").classList.add("hidden");
-      document.getElementById("staffScreen").classList.add("hidden");
-      document.getElementById("listenerScreen").classList.remove("hidden");
-      socket.emit("listener_join", { name });
-
-      if (String(APPS_SCRIPT_URL || "").trim()) {
-        try {
-          const [schedRes, recRes] = await Promise.all([
-            callAppsScript({ action: "list_schedules" }),
-            callAppsScript({ action: "list_drive_recordings" })
-          ]);
-          if (schedRes && schedRes.success && Array.isArray(schedRes.schedules)) {
-            cachedSchedules = schedRes.schedules;
-          }
-          if (recRes && recRes.success && Array.isArray(recRes.recordings)) {
-            driveRecordings = recRes.recordings;
-          }
-        } catch (_) {}
-      }
-
-      renderAllScheduleViews();
-      renderArchiveLists();
-      renderPollViews(currentActivePoll);
-      applyVisualStylesToStages();
-      if (latestState) updateListenerLiveInfo(latestState);
-    });
-
-    document.getElementById("btnRequestCall").addEventListener("click", () => {
-      const name = document.getElementById("listenerName").value.trim() || "מאזין";
-      const topic = document.getElementById("listenerTopic").value.trim() || "שיחה לשידור";
-      socket.emit("listener_request_call", { name, topic });
-      document.getElementById("listenerCallStatus").textContent = "הבקשה נשלחה – ממתין למענה מהמפיק...";
-    });
-
-    document.getElementById("btnHangupListener").addEventListener("click", () => {
-      if (latestState && latestState.lines) {
-        for (const id of LINE_NUMBERS) {
-          if (latestState.lines[id] && latestState.lines[id].callerSocketId === socket.id) {
-            socket.emit("hangup_line", { lineId: id });
-          }
-        }
-      }
-      stopListenerCallMic();
-      document.getElementById("listenerCallStatus").textContent = "השיחה נותקה";
-    });
-
-    document.getElementById("btnExitListener").addEventListener("click", () => {
-      socket.emit("listener_leave");
-      stopListenerCallMic();
-      location.reload();
-    });
-
-    window.addEventListener("beforeunload", () => {
-      if (!document.getElementById("listenerScreen").classList.contains("hidden")) {
-        socket.emit("listener_leave");
-      }
-    });
-
-    document.getElementById("btnSendListenerChat").addEventListener("click", () => {
-      const inp = document.getElementById("listenerChatInput");
-      if (!inp.value.trim()) return;
-      const name = document.getElementById("listenerName").value.trim() || "מאזין";
-      socket.emit("listener_chat_message", { senderName: name, text: inp.value.trim() });
-      inp.value = "";
-    });
-
-    setInterval(() => {
-      renderAllScheduleViews();
-      if (latestState) updateListenerLiveInfo(latestState);
-    }, 60000);
-
-    function escapeHtml(str) {
-      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-    function escapeAttr(str) {
-      return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
-    }
+    document.getElementById("btnLogout").addEventListener("click", () => location.reload());
   </script>
 </body>
 </html>
